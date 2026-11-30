@@ -1,0 +1,71 @@
+@import 'tailwindcss';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@theme {
+    --font-sans:
+        'Urbanist', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Bebas Neue', ui-sans-serif, system-ui, sans-serif;
+
+    --color-cutplan-orange: #dd3910;
+    --color-cutplan-orange-dark: #a62a0c;
+    --color-cutplan-cream: #f3f1e9;
+    --color-cutplan-charcoal: #252525;
+    --color-cutplan-muted: #6e6b64;
+    --color-cutplan-border: #dfdacf;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+html.lenis-smooth {
+    scroll-behavior: auto !important;
+}
+
+@keyframes cutplan-marquee {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+@keyframes cutplan-dot-arc-next {
+    0% {
+        transform: translateX(-28px) rotate(180deg);
+    }
+    100% {
+        transform: translateX(0) rotate(0deg);
+    }
+}
+
+@keyframes cutplan-dot-arc-prev {
+    0% {
+        transform: translateX(28px) rotate(-180deg);
+    }
+    100% {
+        transform: translateX(0) rotate(0deg);
+    }
+}
+
+@keyframes cutplan-dots-shift-next {
+    0% {
+        transform: translateX(28px);
+    }
+    100% {
+        transform: translateX(0);
+    }
+}
+
+@keyframes cutplan-dots-shift-prev {
+    0% {
+        transform: translateX(-28px);
+    }
+    100% {
+        transform: translateX(0);
+    }
+}
