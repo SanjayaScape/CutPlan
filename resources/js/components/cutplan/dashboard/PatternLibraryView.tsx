@@ -14,7 +14,7 @@ export function PatternLibraryView({
     const visibleCategories =
         selectedCategoryId === 'all'
             ? categories
-            : categories.filter((cat) => cat.id === selectedCategoryId);
+            : categories.filter((cat) => cat.category === selectedCategoryId);
 
     return (
         <section aria-labelledby="library-view-heading" className="space-y-8">
@@ -67,10 +67,10 @@ export function PatternLibraryView({
                         key={cat.id}
                         type="button"
                         role="tab"
-                        aria-selected={selectedCategoryId === cat.id}
-                        onClick={() => onSelectCategoryId(cat.id)}
+                        aria-selected={selectedCategoryId === cat.category}
+                        onClick={() => onSelectCategoryId(cat.category)}
                         className={`cursor-pointer rounded-[2px] border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                            selectedCategoryId === cat.id
+                            selectedCategoryId === cat.category
                                 ? 'border-[#DD3910] bg-[#DD3910] text-white'
                                 : 'border-[#DFDACF] bg-white text-[#252525] hover:border-[#252525]/40'
                         }`}

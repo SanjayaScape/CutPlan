@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { AuthButton } from '../components/cutplan/auth/AuthButton';
 import { AuthFormContainer } from '../components/cutplan/auth/AuthFormContainer';
@@ -6,28 +6,31 @@ import { AuthInput } from '../components/cutplan/auth/AuthInput';
 import { AuthLayout } from '../components/cutplan/auth/AuthLayout';
 import { PasswordInput } from '../components/cutplan/auth/PasswordInput';
 import { isValidEmail } from '../components/cutplan/auth/passwordValidation';
+import type { SharedAuthPageProps } from '../types';
 
-interface LoginErrors {
+interface ClientLoginErrors {
     email?: string;
     password?: string;
 }
 
 export default function Login() {
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [remember, setRemember] = useState(false);
-    const [errors, setErrors] = useState<LoginErrors>({});
-    const [loading, setLoading] = useState(false);
-    const [successMessage, setSuccessMessage] = useState('');
+    const { flash } = usePage<SharedAuthPageProps>().props;
+    const [clientErrors, setClientErrors] = useState<ClientLoginErrors>({});
+
+    const form = useForm({
+        email: '',
+        password: '',
+        remember: false,
+    });
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (loading) {
+        if (form.processing) {
             return;
         }
 
-        const nextErrors: LoginErrors = {};
-        const trimmedEmail = email.trim();
+        const nextErrors: ClientLoginErrors = {};
+        const trimmedEmail = form.data.email.trim();
 
         if (!trimmedEmail) {
             nextErrors.email = 'Email address is required.';
@@ -35,30 +38,22 @@ export default function Login() {
             nextErrors.email = 'Enter a valid email address.';
         }
 
-        if (!password) {
+        if (!form.data.password) {
             nextErrors.password = 'Password is required.';
-        } else if (password.length < 6) {
-            nextErrors.password = 'Password must be at least 6 characters.';
         }
 
-        setErrors(nextErrors);
+        setClientErrors(nextErrors);
         if (Object.keys(nextErrors).length > 0) {
             return;
         }
 
-        setLoading(true);
-        setSuccessMessage('');
-
-        setTimeout(() => {
-            setLoading(false);
-            setSuccessMessage(
-                `Signed in as ${trimmedEmail}${remember ? ' (session remembered)' : ''}. Redirecting to workspace...`,
-            );
-            setTimeout(() => {
-                router.visit('/dashboard');
-            }, 600);
-        }, 800);
+        form.post('/login', {
+            onFinish: () => form.reset('password'),
+        });
     };
+
+    const emailError = clientErrors.email ?? form.errors.email;
+    const passwordError = clientErrors.password ?? form.errors.password;
 
     return (
         <AuthLayout>
@@ -68,12 +63,21 @@ export default function Login() {
                 subtitle="Welcome Back"
                 description="Sign in to access your CutPlan cutting layouts and pattern workspace."
             >
-                {successMessage && (
+                {flash?.status && (
                     <div
                         role="status"
                         className="rounded-[2px] border border-[#DD3910]/40 bg-white px-4 py-3 text-xs font-medium text-[#252525]"
                     >
-                        {successMessage}
+                        {flash.status}
+                    </div>
+                )}
+
+                {flash?.error && (
+                    <div
+                        role="alert"
+                        className="rounded-[2px] border border-[#DD3910] bg-[#FFF4F0] px-4 py-3 text-xs font-medium text-[#DD3910]"
+                    >
+                        {flash.error}
                     </div>
                 )}
 
@@ -84,18 +88,19 @@ export default function Login() {
                         type="email"
                         autoComplete="email"
                         placeholder="Enter your email"
-                        value={email}
+                        value={form.data.email}
                         onChange={(e) => {
-                            setEmail(e.target.value);
-                            if (errors.email) {
-                                setErrors((prev) => ({
+                            form.setData('email', e.target.value);
+                            if (clientErrors.email || form.errors.email) {
+                                setClientErrors((prev) => ({
                                     ...prev,
                                     email: undefined,
                                 }));
+                                form.clearErrors('email');
                             }
                         }}
-                        error={errors.email}
-                        disabled={loading}
+                        error={emailError}
+                        disabled={form.processing}
                     />
 
                     <PasswordInput
@@ -103,18 +108,19 @@ export default function Login() {
                         name="password"
                         autoComplete="current-password"
                         placeholder="Enter your password"
-                        value={password}
+                        value={form.data.password}
                         onChange={(e) => {
-                            setPassword(e.target.value);
-                            if (errors.password) {
-                                setErrors((prev) => ({
+                            form.setData('password', e.target.value);
+                            if (clientErrors.password || form.errors.password) {
+                                setClientErrors((prev) => ({
                                     ...prev,
                                     password: undefined,
                                 }));
+                                form.clearErrors('password');
                             }
                         }}
-                        error={errors.password}
-                        disabled={loading}
+                        error={passwordError}
+                        disabled={form.processing}
                     />
 
                     <div className="flex items-center justify-between gap-4">
@@ -122,9 +128,11 @@ export default function Login() {
                             <input
                                 type="checkbox"
                                 name="remember"
-                                checked={remember}
-                                onChange={(e) => setRemember(e.target.checked)}
-                                disabled={loading}
+                                checked={form.data.remember}
+                                onChange={(e) =>
+                                    form.setData('remember', e.target.checked)
+                                }
+                                disabled={form.processing}
                                 className="h-4 w-4 rounded-[2px] border-[#DFDACF] accent-[#DD3910] focus:ring-2 focus:ring-[#DD3910]/25"
                             />
                             <span>Remember me</span>
@@ -138,7 +146,10 @@ export default function Login() {
                         </Link>
                     </div>
 
-                    <AuthButton loading={loading} loadingText="Signing In...">
+                    <AuthButton
+                        loading={form.processing}
+                        loadingText="Signing In..."
+                    >
                         Sign In
                     </AuthButton>
                 </form>

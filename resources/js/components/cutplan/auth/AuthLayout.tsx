@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { CrossMark, CutPlanLogo } from '../CutPlanLogo';
+import { CutPlanLogo } from '../CutPlanLogo';
 
 interface AuthLayoutProps {
     children: ReactNode;

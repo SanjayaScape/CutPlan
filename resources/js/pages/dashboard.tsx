@@ -1,7 +1,9 @@
-import { Head } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { SharedAuthPageProps } from '../types';
 import { DashboardLayout } from '../components/cutplan/dashboard/DashboardLayout';
 import {
+    AddPatternModal,
     CreateProjectModal,
     ProjectPreviewModal,
     RenameProjectModal,
@@ -13,7 +15,6 @@ import {
 } from '../components/cutplan/dashboard/mockData';
 import { NewNestingCTA } from '../components/cutplan/dashboard/NewNestingCTA';
 import { PatternLibraryPreview } from '../components/cutplan/dashboard/PatternLibraryPreview';
-import { PatternLibraryView } from '../components/cutplan/dashboard/PatternLibraryView';
 import { RecentProjects } from '../components/cutplan/dashboard/RecentProjects';
 import { SettingsView } from '../components/cutplan/dashboard/SettingsView';
 import type {
@@ -21,18 +22,26 @@ import type {
     MockProject,
     PatternCategoryId,
     PatternCategoryItem,
+    ProjectFilterId,
 } from '../components/cutplan/dashboard/types';
 import { WelcomeSection } from '../components/cutplan/dashboard/WelcomeSection';
 
 export default function Dashboard() {
+    const { auth } = usePage<SharedAuthPageProps>().props;
     const [activeSection, setActiveSection] =
         useState<DashboardSection>('overview');
-    const [username, setUsername] = useState('Raka Pratama');
+    const [username, setUsername] = useState(auth.user?.name ?? 'Raka Pratama');
     const [projects, setProjects] = useState<MockProject[]>(
         INITIAL_MOCK_PROJECTS,
     );
+    const [patterns, setPatterns] =
+        useState<PatternCategoryItem[]>(PATTERN_CATEGORIES);
+
     const [searchQuery, setSearchQuery] = useState('');
-    const [libraryCategoryFilter, setLibraryCategoryFilter] = useState<
+    const [projectFilter, setProjectFilter] = useState<ProjectFilterId>('all');
+    const [showAllProjects, setShowAllProjects] = useState(false);
+    const [patternSearchQuery, setPatternSearchQuery] = useState('');
+    const [patternFilter, setPatternFilter] = useState<
         PatternCategoryId | 'all'
     >('all');
 
@@ -43,32 +52,200 @@ export default function Dashboard() {
         null,
     );
     const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [addPatternModalOpen, setAddPatternModalOpen] = useState(false);
     const [signOutModalOpen, setSignOutModalOpen] = useState(false);
 
-    const filteredProjects = useMemo(() => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) {
-            return projects;
+    const overviewRef = useRef<HTMLDivElement | null>(null);
+    const projectsRef = useRef<HTMLDivElement | null>(null);
+    const libraryRef = useRef<HTMLDivElement | null>(null);
+    const programmaticScrollUntilRef = useRef(0);
+
+    const isWorkspacePage = activeSection !== 'settings';
+
+    const scrollToWorkspaceSection = useCallback(
+        (section: 'overview' | 'projects' | 'library') => {
+            const targetRef =
+                section === 'overview'
+                    ? overviewRef
+                    : section === 'projects'
+                      ? projectsRef
+                      : libraryRef;
+
+            if (!targetRef.current) {
+                return;
+            }
+
+            programmaticScrollUntilRef.current = Date.now() + 650;
+            if (section === 'overview') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                targetRef.current.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                });
+            }
+        },
+        [],
+    );
+
+    const handleSelectSection = (section: DashboardSection) => {
+        if (section === 'settings') {
+            setActiveSection('settings');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
         }
-        return projects.filter(
-            (project) =>
+
+        const wasSettings = activeSection === 'settings';
+        setActiveSection(section);
+
+        if (wasSettings) {
+            setTimeout(() => scrollToWorkspaceSection(section), 60);
+        } else {
+            scrollToWorkspaceSection(section);
+        }
+    };
+
+    useEffect(() => {
+        if (!isWorkspacePage) {
+            return;
+        }
+
+        const handleScroll = () => {
+            if (Date.now() < programmaticScrollUntilRef.current) {
+                return;
+            }
+
+            const nearBottom =
+                window.innerHeight + window.scrollY >=
+                document.documentElement.scrollHeight - 40;
+
+            if (nearBottom && libraryRef.current) {
+                setActiveSection((prev) =>
+                    prev === 'library' ? prev : 'library',
+                );
+                return;
+            }
+
+            const offset = 180;
+            const libraryTop =
+                libraryRef.current?.getBoundingClientRect().top ?? Infinity;
+            const projectsTop =
+                projectsRef.current?.getBoundingClientRect().top ?? Infinity;
+
+            let nextSection: DashboardSection = 'overview';
+            if (libraryTop <= offset) {
+                nextSection = 'library';
+            } else if (projectsTop <= offset) {
+                nextSection = 'projects';
+            }
+
+            setActiveSection((prev) =>
+                prev === nextSection ? prev : nextSection,
+            );
+        };
+
+        window.addEventListener('scroll', handleScroll, { passive: true });
+        return () => window.removeEventListener('scroll', handleScroll);
+    }, [isWorkspacePage]);
+
+    const { pinnedProjects, recentProjects, totalRecentCount } = useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+
+        const matchesFilterAndSearch = (project: MockProject) => {
+            if (projectFilter === 'pinned' && !project.pinned) {
+                return false;
+            }
+            if (
+                projectFilter !== 'all' &&
+                projectFilter !== 'pinned' &&
+                project.status !== projectFilter
+            ) {
+                return false;
+            }
+            if (!query) {
+                return true;
+            }
+            return (
                 project.name.toLowerCase().includes(query) ||
                 project.categoryLabel.toLowerCase().includes(query) ||
-                project.fabricSpec.toLowerCase().includes(query),
-        );
-    }, [projects, searchQuery]);
+                project.fabricSpec.toLowerCase().includes(query)
+            );
+        };
 
-    const recentOverviewProjects = filteredProjects.slice(0, 3);
+        const matching = projects.filter(matchesFilterAndSearch);
+
+        const pinned = [...matching]
+            .filter((project) => project.pinned)
+            .sort((a, b) => b.editedAt - a.editedAt);
+
+        const recentSorted = [...matching].sort(
+            (a, b) => b.editedAt - a.editedAt,
+        );
+
+        const visibleRecent = showAllProjects
+            ? recentSorted
+            : recentSorted.slice(0, 6);
+
+        return {
+            pinnedProjects: pinned,
+            recentProjects: visibleRecent,
+            totalRecentCount: recentSorted.length,
+        };
+    }, [projects, searchQuery, projectFilter, showAllProjects]);
+
+    const filteredPatterns = useMemo(() => {
+        const query = patternSearchQuery.trim().toLowerCase();
+
+        return patterns.filter((pattern) => {
+            if (patternFilter !== 'all' && pattern.category !== patternFilter) {
+                return false;
+            }
+            if (!query) {
+                return true;
+            }
+            return (
+                pattern.name.toLowerCase().includes(query) ||
+                pattern.subtitle.toLowerCase().includes(query)
+            );
+        });
+    }, [patterns, patternSearchQuery, patternFilter]);
+
+    const handleOpenProject = (project: MockProject) => {
+        const openedProject: MockProject = {
+            ...project,
+            lastEdited: 'Opened just now',
+            editedAt: Date.now(),
+        };
+        setProjects((prev) =>
+            prev.map((item) => (item.id === project.id ? openedProject : item)),
+        );
+        setPreviewProject(openedProject);
+    };
 
     const handleRenameConfirm = (projectId: string, nextName: string) => {
         setProjects((prev) =>
             prev.map((item) =>
                 item.id === projectId
-                    ? { ...item, name: nextName, lastEdited: 'Edited just now' }
+                    ? {
+                          ...item,
+                          name: nextName,
+                          lastEdited: 'Edited just now',
+                          editedAt: Date.now(),
+                      }
                     : item,
             ),
         );
         setRenamingProject(null);
+    };
+
+    const handleTogglePin = (project: MockProject) => {
+        setProjects((prev) =>
+            prev.map((item) =>
+                item.id === project.id
+                    ? { ...item, pinned: !item.pinned }
+                    : item,
+            ),
+        );
     };
 
     const handleDeleteProject = (project: MockProject) => {
@@ -81,17 +258,18 @@ export default function Dashboard() {
         fabric: string,
     ) => {
         const category =
-            PATTERN_CATEGORIES.find((cat) => cat.id === categoryId) ??
-            PATTERN_CATEGORIES[0];
+            patterns.find((cat) => cat.category === categoryId) ?? patterns[0];
 
         const nextProject: MockProject = {
             id: `proj-${Date.now()}`,
             name,
-            category: category.id,
+            category: category.category,
             categoryLabel: category.name,
             fabricSpec: fabric,
             pieceCount: category.pieceCount,
             lastEdited: 'Created just now',
+            editedAt: Date.now(),
+            pinned: false,
             status: 'Draft',
             previewPaths: category.previewPaths,
             pieceLabels: category.samplePieces.map((piece) => piece.name),
@@ -100,107 +278,87 @@ export default function Dashboard() {
         setProjects((prev) => [nextProject, ...prev]);
     };
 
-    const handleSelectCategory = (category: PatternCategoryItem) => {
-        setLibraryCategoryFilter(category.id);
-        setActiveSection('library');
+    const handleAddPattern = (newPattern: PatternCategoryItem) => {
+        setPatterns((prev) => [...prev, newPattern]);
     };
+
+    const handleSelectCategory = (category: PatternCategoryItem) => {
+        router.visit(
+            `/workspace${category.category !== 'custom' ? `?category=${category.category}` : ''}`,
+        );
+    };
+
+    const nextPatternNumber = String(patterns.length + 1).padStart(2, '0');
 
     return (
         <>
             <Head title="Dashboard" />
             <DashboardLayout
                 activeSection={activeSection}
-                onSelectSection={setActiveSection}
+                onSelectSection={handleSelectSection}
                 username={username}
-                projectCount={projects.length}
                 onRequestSignOut={() => setSignOutModalOpen(true)}
             >
-                {activeSection === 'overview' && (
+                {isWorkspacePage ? (
                     <div className="space-y-12 lg:space-y-14">
-                        <WelcomeSection username={username} />
+                        <div
+                            id="section-overview"
+                            ref={overviewRef}
+                            className="scroll-mt-20 space-y-10"
+                        >
+                            <WelcomeSection username={username} />
 
-                        <NewNestingCTA />
+                            <NewNestingCTA />
+                        </div>
 
-                        <RecentProjects
-                            projects={recentOverviewProjects}
-                            totalCount={projects.length}
-                            searchQuery={searchQuery}
-                            onSearchChange={setSearchQuery}
-                            onOpenProject={setPreviewProject}
-                            onRenameProject={setRenamingProject}
-                            onDeleteProject={handleDeleteProject}
-                            onViewAll={() => setActiveSection('projects')}
-                            onRestoreDefaults={() =>
-                                setProjects(INITIAL_MOCK_PROJECTS)
-                            }
-                        />
+                        <div
+                            id="section-projects"
+                            ref={projectsRef}
+                            className="scroll-mt-20"
+                        >
+                            <RecentProjects
+                                pinnedProjects={pinnedProjects}
+                                recentProjects={recentProjects}
+                                totalRecentCount={totalRecentCount}
+                                totalCount={projects.length}
+                                showAllProjects={showAllProjects}
+                                onToggleShowAll={() =>
+                                    setShowAllProjects((prev) => !prev)
+                                }
+                                searchQuery={searchQuery}
+                                onSearchChange={setSearchQuery}
+                                activeFilter={projectFilter}
+                                onFilterChange={setProjectFilter}
+                                onOpenProject={handleOpenProject}
+                                onRenameProject={setRenamingProject}
+                                onDeleteProject={handleDeleteProject}
+                                onTogglePin={handleTogglePin}
+                                onCreateProject={() => setCreateModalOpen(true)}
+                                onRestoreDefaults={() =>
+                                    setProjects(INITIAL_MOCK_PROJECTS)
+                                }
+                            />
+                        </div>
 
-                        <div className="border-t border-[#DFDACF] pt-10">
+                        <div
+                            id="section-library"
+                            ref={libraryRef}
+                            className="scroll-mt-20 border-t border-[#DFDACF] pt-10"
+                        >
                             <PatternLibraryPreview
-                                categories={PATTERN_CATEGORIES}
+                                categories={filteredPatterns}
+                                searchQuery={patternSearchQuery}
+                                onSearchChange={setPatternSearchQuery}
+                                activeFilter={patternFilter}
+                                onFilterChange={setPatternFilter}
                                 onSelectCategory={handleSelectCategory}
-                                onBrowseAll={() => {
-                                    setLibraryCategoryFilter('all');
-                                    setActiveSection('library');
-                                }}
+                                onAddPattern={() =>
+                                    setAddPatternModalOpen(true)
+                                }
                             />
                         </div>
                     </div>
-                )}
-
-                {activeSection === 'projects' && (
-                    <div className="space-y-8">
-                        <div className="flex flex-col gap-4 border-b border-[#DFDACF] pb-6 sm:flex-row sm:items-end sm:justify-between">
-                            <div>
-                                <p className="text-xs font-semibold tracking-[0.16em] text-[#DD3910] uppercase">
-                                    Workspace Archive
-                                </p>
-                                <h1 className="mt-2 font-display text-4xl leading-none font-normal tracking-[0.02em] text-[#252525] uppercase sm:text-5xl">
-                                    My Projects
-                                </h1>
-                                <p className="mt-2 text-sm text-[#6E6B64]">
-                                    Manage your mock fabric layouts, rename
-                                    plans, or jump back into the simulator.
-                                </p>
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() => setCreateModalOpen(true)}
-                                className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[2px] bg-[#DD3910] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#B82D0B]"
-                            >
-                                + New Mock Project
-                            </button>
-                        </div>
-
-                        <RecentProjects
-                            projects={filteredProjects}
-                            totalCount={projects.length}
-                            searchQuery={searchQuery}
-                            onSearchChange={setSearchQuery}
-                            onOpenProject={setPreviewProject}
-                            onRenameProject={setRenamingProject}
-                            onDeleteProject={handleDeleteProject}
-                            onViewAll={() => setActiveSection('projects')}
-                            onRestoreDefaults={() =>
-                                setProjects(INITIAL_MOCK_PROJECTS)
-                            }
-                            showViewAll={false}
-                            title="All Cutting Plans"
-                            subtitle="Click any project to inspect pieces or continue in the simulator."
-                        />
-                    </div>
-                )}
-
-                {activeSection === 'library' && (
-                    <PatternLibraryView
-                        categories={PATTERN_CATEGORIES}
-                        selectedCategoryId={libraryCategoryFilter}
-                        onSelectCategoryId={setLibraryCategoryFilter}
-                    />
-                )}
-
-                {activeSection === 'settings' && (
+                ) : (
                     <SettingsView
                         username={username}
                         onUpdateUsername={setUsername}
@@ -226,6 +384,13 @@ export default function Dashboard() {
                 open={createModalOpen}
                 onClose={() => setCreateModalOpen(false)}
                 onCreate={handleCreateProject}
+            />
+
+            <AddPatternModal
+                open={addPatternModalOpen}
+                onClose={() => setAddPatternModalOpen(false)}
+                onAddPattern={handleAddPattern}
+                nextNumber={nextPatternNumber}
             />
 
             <SignOutConfirmModal

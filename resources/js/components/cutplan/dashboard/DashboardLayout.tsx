@@ -6,7 +6,6 @@ interface DashboardLayoutProps {
     activeSection: DashboardSection;
     onSelectSection: (section: DashboardSection) => void;
     username: string;
-    projectCount: number;
     onRequestSignOut: () => void;
     children: ReactNode;
 }
@@ -15,7 +14,6 @@ export function DashboardLayout({
     activeSection,
     onSelectSection,
     username,
-    projectCount,
     onRequestSignOut,
     children,
 }: DashboardLayoutProps) {
@@ -25,7 +23,6 @@ export function DashboardLayout({
                 activeSection={activeSection}
                 onSelectSection={onSelectSection}
                 username={username}
-                projectCount={projectCount}
                 onRequestSignOut={onRequestSignOut}
             />
 

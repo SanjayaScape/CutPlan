@@ -1,53 +1,46 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { AuthButton } from '../components/cutplan/auth/AuthButton';
 import { AuthFormContainer } from '../components/cutplan/auth/AuthFormContainer';
 import { AuthInput } from '../components/cutplan/auth/AuthInput';
 import { AuthLayout } from '../components/cutplan/auth/AuthLayout';
 import { PasswordInput } from '../components/cutplan/auth/PasswordInput';
-import { PasswordRequirements } from '../components/cutplan/auth/PasswordRequirements';
-import {
-    evaluatePassword,
-    isValidEmail,
-} from '../components/cutplan/auth/passwordValidation';
+import { isValidEmail } from '../components/cutplan/auth/passwordValidation';
 
-interface RegisterErrors {
-    username?: string;
+interface ClientRegisterErrors {
+    name?: string;
     email?: string;
     password?: string;
-    confirmPassword?: string;
+    password_confirmation?: string;
     terms?: string;
 }
 
 export default function Register() {
-    const [username, setUsername] = useState('');
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [termsAccepted, setTermsAccepted] = useState(false);
     const [showPolicyNote, setShowPolicyNote] = useState(false);
-    const [errors, setErrors] = useState<RegisterErrors>({});
-    const [loading, setLoading] = useState(false);
-    const [successMessage, setSuccessMessage] = useState('');
+    const [clientErrors, setClientErrors] = useState<ClientRegisterErrors>({});
+
+    const form = useForm({
+        name: '',
+        email: '',
+        password: '',
+        password_confirmation: '',
+        terms: false,
+    });
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (loading) {
+        if (form.processing) {
             return;
         }
 
-        const nextErrors: RegisterErrors = {};
-        const trimmedUsername = username.trim();
-        const trimmedEmail = email.trim();
-        const passwordRules = evaluatePassword(password);
+        const nextErrors: ClientRegisterErrors = {};
+        const trimmedName = form.data.name.trim();
+        const trimmedEmail = form.data.email.trim();
 
-        if (!trimmedUsername) {
-            nextErrors.username = 'Username is required.';
-        } else if (trimmedUsername.length < 3) {
-            nextErrors.username = 'Username must be at least 3 characters.';
-        } else if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
-            nextErrors.username =
-                'Username may only contain letters, numbers, dots, underscores, and hyphens.';
+        if (!trimmedName) {
+            nextErrors.name = 'Full name is required.';
+        } else if (trimmedName.length < 2) {
+            nextErrors.name = 'Full name must be at least 2 characters.';
         }
 
         if (!trimmedEmail) {
@@ -56,42 +49,37 @@ export default function Register() {
             nextErrors.email = 'Enter a valid email address.';
         }
 
-        if (!password) {
+        if (!form.data.password) {
             nextErrors.password = 'Password is required.';
-        } else if (!passwordRules.isValid) {
-            nextErrors.password =
-                'Password must be at least 8 characters and include a letter and a number.';
         }
 
-        if (!confirmPassword) {
-            nextErrors.confirmPassword = 'Please confirm your password.';
-        } else if (confirmPassword !== password) {
-            nextErrors.confirmPassword = 'Passwords do not match.';
+        if (!form.data.password_confirmation) {
+            nextErrors.password_confirmation = 'Please confirm your password.';
+        } else if (form.data.password_confirmation !== form.data.password) {
+            nextErrors.password_confirmation = 'Passwords do not match.';
         }
 
-        if (!termsAccepted) {
+        if (!form.data.terms) {
             nextErrors.terms =
                 'You must accept the Terms and Privacy Policy to continue.';
         }
 
-        setErrors(nextErrors);
+        setClientErrors(nextErrors);
         if (Object.keys(nextErrors).length > 0) {
             return;
         }
 
-        setLoading(true);
-        setSuccessMessage('');
-
-        setTimeout(() => {
-            setLoading(false);
-            setSuccessMessage(
-                `Account created for @${trimmedUsername}. Redirecting to workspace...`,
-            );
-            setTimeout(() => {
-                router.visit('/dashboard');
-            }, 600);
-        }, 900);
+        form.post('/register', {
+            onFinish: () => form.reset('password', 'password_confirmation'),
+        });
     };
+
+    const nameError = clientErrors.name ?? form.errors.name;
+    const emailError = clientErrors.email ?? form.errors.email;
+    const passwordError = clientErrors.password ?? form.errors.password;
+    const confirmError =
+        clientErrors.password_confirmation ?? form.errors.password_confirmation;
+    const termsError = clientErrors.terms ?? form.errors.terms;
 
     return (
         <AuthLayout>
@@ -101,34 +89,26 @@ export default function Register() {
                 subtitle="Create Account"
                 description="Set up your CutPlan studio profile to plan pattern layouts efficiently."
             >
-                {successMessage && (
-                    <div
-                        role="status"
-                        className="rounded-[2px] border border-[#DD3910]/40 bg-white px-4 py-3 text-xs font-medium text-[#252525]"
-                    >
-                        {successMessage}
-                    </div>
-                )}
-
                 <form className="space-y-4" onSubmit={handleSubmit} noValidate>
                     <AuthInput
-                        label="Username"
-                        name="username"
+                        label="Full Name"
+                        name="name"
                         type="text"
-                        autoComplete="username"
-                        placeholder="e.g. studio_atelier"
-                        value={username}
+                        autoComplete="name"
+                        placeholder="e.g. Raka Pratama"
+                        value={form.data.name}
                         onChange={(e) => {
-                            setUsername(e.target.value);
-                            if (errors.username) {
-                                setErrors((prev) => ({
+                            form.setData('name', e.target.value);
+                            if (clientErrors.name || form.errors.name) {
+                                setClientErrors((prev) => ({
                                     ...prev,
-                                    username: undefined,
+                                    name: undefined,
                                 }));
+                                form.clearErrors('name');
                             }
                         }}
-                        error={errors.username}
-                        disabled={loading}
+                        error={nameError}
+                        disabled={form.processing}
                     />
 
                     <AuthInput
@@ -137,59 +117,65 @@ export default function Register() {
                         type="email"
                         autoComplete="email"
                         placeholder="name@studio.com"
-                        value={email}
+                        value={form.data.email}
                         onChange={(e) => {
-                            setEmail(e.target.value);
-                            if (errors.email) {
-                                setErrors((prev) => ({
+                            form.setData('email', e.target.value);
+                            if (clientErrors.email || form.errors.email) {
+                                setClientErrors((prev) => ({
                                     ...prev,
                                     email: undefined,
                                 }));
+                                form.clearErrors('email');
                             }
                         }}
-                        error={errors.email}
-                        disabled={loading}
+                        error={emailError}
+                        disabled={form.processing}
                     />
 
-                    <div className="space-y-2.5">
-                        <PasswordInput
-                            label="Password"
-                            name="password"
-                            autoComplete="new-password"
-                            placeholder="Create a strong password"
-                            value={password}
-                            onChange={(e) => {
-                                setPassword(e.target.value);
-                                if (errors.password) {
-                                    setErrors((prev) => ({
-                                        ...prev,
-                                        password: undefined,
-                                    }));
-                                }
-                            }}
-                            error={errors.password}
-                            disabled={loading}
-                        />
-                        <PasswordRequirements password={password} />
-                    </div>
+                    <PasswordInput
+                        label="Password"
+                        name="password"
+                        autoComplete="new-password"
+                        placeholder="Create a password"
+                        value={form.data.password}
+                        onChange={(e) => {
+                            form.setData('password', e.target.value);
+                            if (clientErrors.password || form.errors.password) {
+                                setClientErrors((prev) => ({
+                                    ...prev,
+                                    password: undefined,
+                                }));
+                                form.clearErrors('password');
+                            }
+                        }}
+                        error={passwordError}
+                        disabled={form.processing}
+                    />
 
                     <PasswordInput
                         label="Confirm Password"
-                        name="confirmPassword"
+                        name="password_confirmation"
                         autoComplete="new-password"
                         placeholder="Re-enter your password"
-                        value={confirmPassword}
+                        value={form.data.password_confirmation}
                         onChange={(e) => {
-                            setConfirmPassword(e.target.value);
-                            if (errors.confirmPassword) {
-                                setErrors((prev) => ({
+                            form.setData(
+                                'password_confirmation',
+                                e.target.value,
+                            );
+                            if (
+                                clientErrors.password_confirmation ||
+                                form.errors.password_confirmation
+                            ) {
+                                setClientErrors((prev) => ({
                                     ...prev,
-                                    confirmPassword: undefined,
+                                    password_confirmation: undefined,
                                 }));
+                                form.clearErrors('password_confirmation');
                             }
                         }}
-                        error={errors.confirmPassword}
-                        disabled={loading}
+                        error={confirmError}
+                        disabled={form.processing}
                     />
 
                     <div className="space-y-2 pt-1">
@@ -198,17 +184,21 @@ export default function Register() {
                                 type="checkbox"
                                 name="terms"
                                 id="terms"
-                                checked={termsAccepted}
+                                checked={form.data.terms}
                                 onChange={(e) => {
-                                    setTermsAccepted(e.target.checked);
-                                    if (errors.terms) {
-                                        setErrors((prev) => ({
+                                    form.setData('terms', e.target.checked);
+                                    if (
+                                        clientErrors.terms ||
+                                        form.errors.terms
+                                    ) {
+                                        setClientErrors((prev) => ({
                                             ...prev,
                                             terms: undefined,
                                         }));
+                                        form.clearErrors('terms');
                                     }
                                 }}
-                                disabled={loading}
+                                disabled={form.processing}
                                 className="mt-0.5 h-4 w-4 rounded-[2px] border-[#DFDACF] accent-[#DD3910] focus:ring-2 focus:ring-[#DD3910]/25"
                             />
                             <label
@@ -241,24 +231,23 @@ export default function Register() {
 
                         {showPolicyNote && (
                             <p className="rounded-[2px] border border-[#DFDACF] bg-white/70 px-3 py-2 text-[11px] leading-relaxed text-[#6E6B64]">
-                                CutPlan frontend preview: account terms and
-                                privacy consent apply once backend
-                                authentication is connected.
+                                Your projects, fabric geometries, and custom
+                                patterns remain private to your CutPlan account.
                             </p>
                         )}
 
-                        {errors.terms && (
+                        {termsError && (
                             <p
                                 role="alert"
                                 className="text-xs font-medium text-[#DD3910]"
                             >
-                                {errors.terms}
+                                {termsError}
                             </p>
                         )}
                     </div>
 
                     <AuthButton
-                        loading={loading}
+                        loading={form.processing}
                         loadingText="Creating Account..."
                     >
                         Create Account

@@ -5,6 +5,7 @@ import { ProjectSetup } from '../components/cutplan/workspace/ProjectSetup';
 import type {
     FabricConfig,
     GarmentCategoryId,
+    GarmentVariant,
     TrayPieceItem,
     WorkspacePatternTemplate,
     WorkspacePiece,
@@ -18,8 +19,10 @@ import {
 function buildInitialWorkspaceItems(
     selectedCounts: Record<string, number>,
     config: FabricConfig,
+    variants?: GarmentVariant[],
 ): { placed: WorkspacePiece[]; tray: TrayPieceItem[] } {
-    const allVariants = WORKSPACE_CATEGORIES.flatMap((cat) => cat.variants);
+    const allVariants =
+        variants ?? WORKSPACE_CATEGORIES.flatMap((cat) => cat.variants);
     const expandedTemplates: WorkspacePatternTemplate[] = [];
 
     for (const variant of allVariants) {
@@ -103,6 +106,7 @@ function getInitialQueryParams(): {
         'trousers',
         'hoodies',
         'jackets',
+        'custom',
     ];
     const category = validCategories.includes(rawCat as GarmentCategoryId)
         ? (rawCat as GarmentCategoryId)
@@ -144,9 +148,12 @@ export default function Workspace() {
     const handleSetupComplete = (
         config: FabricConfig,
         selectedCounts: Record<string, number>,
+        variants: GarmentVariant[],
     ) => {
         setActiveConfig(config);
-        setInitialItems(buildInitialWorkspaceItems(selectedCounts, config));
+        setInitialItems(
+            buildInitialWorkspaceItems(selectedCounts, config, variants),
+        );
         setStarted(true);
     };
 

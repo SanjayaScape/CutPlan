@@ -6,7 +6,12 @@ export type CanvasTool = 'select' | 'move' | 'rotate' | 'pan';
 
 export type RotationConstraint = 'any' | '90deg' | 'grainline' | 'locked';
 
-export type GarmentCategoryId = 'shirts' | 'trousers' | 'hoodies' | 'jackets';
+export type GarmentCategoryId =
+    | 'shirts'
+    | 'trousers'
+    | 'hoodies'
+    | 'jackets'
+    | 'custom';
 
 export interface FabricConfig {
     projectName: string;

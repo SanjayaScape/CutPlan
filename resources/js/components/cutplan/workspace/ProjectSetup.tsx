@@ -1,9 +1,25 @@
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { CutPlanLogo } from '../CutPlanLogo';
+import { WORKSPACE_CATEGORIES } from './catalog';
 import { FabricConfiguration } from './FabricConfiguration';
 import { GarmentSelection } from './GarmentSelection';
-import type { FabricConfig, GarmentCategoryId } from './types';
+import type {
+    FabricConfig,
+    GarmentCategory,
+    GarmentCategoryId,
+    GarmentVariant,
+} from './types';
+
+const CUSTOM_CATEGORY: GarmentCategory = {
+    id: 'custom',
+    number: '05',
+    name: 'Custom',
+    subtitle: 'Your custom garment patterns',
+    previewPath:
+        'M8 6 L16 4 L22 9 L28 4 L36 6 L40 18 L34 20 L34 42 L10 42 L10 20 L4 18 Z',
+    variants: [],
+};
 
 interface ProjectSetupProps {
     initialConfig: FabricConfig;
@@ -12,6 +28,7 @@ interface ProjectSetupProps {
     onComplete: (
         config: FabricConfig,
         selectedCounts: Record<string, number>,
+        variants: GarmentVariant[],
     ) => void;
 }
 
@@ -23,9 +40,38 @@ export function ProjectSetup({
 }: ProjectSetupProps) {
     const [step, setStep] = useState<1 | 2>(1);
     const [config, setConfig] = useState<FabricConfig>(initialConfig);
+    const [categories, setCategories] = useState<GarmentCategory[]>(() => [
+        ...WORKSPACE_CATEGORIES,
+        CUSTOM_CATEGORY,
+    ]);
     const [selectedCounts, setSelectedCounts] = useState<
         Record<string, number>
     >(initialSelectedCounts);
+
+    const handleCreateVariant = (variant: GarmentVariant) => {
+        setCategories((prev) =>
+            prev.map((cat) =>
+                cat.id === variant.categoryId
+                    ? { ...cat, variants: [...cat.variants, variant] }
+                    : cat,
+            ),
+        );
+    };
+
+    const handleUpdateVariant = (updated: GarmentVariant) => {
+        setCategories((prev) =>
+            prev.map((cat) =>
+                cat.id === updated.categoryId
+                    ? {
+                          ...cat,
+                          variants: cat.variants.map((v) =>
+                              v.id === updated.id ? updated : v,
+                          ),
+                      }
+                    : cat,
+            ),
+        );
+    };
 
     return (
         <div className="min-h-screen bg-[#F3F1E9] text-[#252525]">
@@ -67,9 +113,12 @@ export function ProjectSetup({
                     />
                 ) : (
                     <GarmentSelection
+                        categories={categories}
                         initialCategory={initialCategory}
                         selectedCounts={selectedCounts}
                         onChangeCounts={setSelectedCounts}
+                        onCreateVariant={handleCreateVariant}
+                        onUpdateVariant={handleUpdateVariant}
                         onBack={() => setStep(1)}
                         onStartWorkspace={() =>
                             onComplete(
@@ -80,6 +129,7 @@ export function ProjectSetup({
                                         'Untitled Cutting Plan',
                                 },
                                 selectedCounts,
+                                categories.flatMap((cat) => cat.variants),
                             )
                         }
                     />

@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 interface SettingsViewProps {
@@ -38,8 +39,29 @@ export function SettingsView({
                     Workspace Settings
                 </h1>
                 <p className="mt-2 text-sm text-[#6E6B64]">
-                    Local UI preview settings for your CutPlan studio profile.
+                    Manage your workspace preferences and account security.
                 </p>
+
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                    <Link
+                        href="/account/profile"
+                        className="rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-xs font-semibold text-[#252525] transition-colors hover:border-[#DD3910] hover:text-[#DD3910]"
+                    >
+                        Account Profile
+                    </Link>
+                    <Link
+                        href="/account/password"
+                        className="rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-xs font-semibold text-[#252525] transition-colors hover:border-[#DD3910] hover:text-[#DD3910]"
+                    >
+                        Change Password
+                    </Link>
+                    <Link
+                        href="/account/sessions"
+                        className="rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-xs font-semibold text-[#252525] transition-colors hover:border-[#DD3910] hover:text-[#DD3910]"
+                    >
+                        Active Sessions
+                    </Link>
+                </div>
             </div>
 
             {savedNotice && (

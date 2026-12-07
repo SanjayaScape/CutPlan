@@ -1,30 +1,43 @@
 import { useState } from 'react';
-import { WORKSPACE_CATEGORIES } from './catalog';
-import type { GarmentCategoryId, GarmentVariant } from './types';
+import { PatternEditorModal } from './PatternEditorModal';
+import type {
+    GarmentCategory,
+    GarmentCategoryId,
+    GarmentVariant,
+} from './types';
 
 interface GarmentSelectionProps {
+    categories: GarmentCategory[];
     initialCategory?: GarmentCategoryId;
     selectedCounts: Record<string, number>;
     onChangeCounts: (next: Record<string, number>) => void;
+    onCreateVariant: (variant: GarmentVariant) => void;
+    onUpdateVariant: (variant: GarmentVariant) => void;
     onBack: () => void;
     onStartWorkspace: () => void;
 }
 
 export function GarmentSelection({
+    categories,
     initialCategory = 'shirts',
     selectedCounts,
     onChangeCounts,
+    onCreateVariant,
+    onUpdateVariant,
     onBack,
     onStartWorkspace,
 }: GarmentSelectionProps) {
     const [activeCategoryId, setActiveCategoryId] =
         useState<GarmentCategoryId>(initialCategory);
+    const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [editingVariant, setEditingVariant] = useState<GarmentVariant | null>(
+        null,
+    );
 
     const activeCategory =
-        WORKSPACE_CATEGORIES.find((cat) => cat.id === activeCategoryId) ??
-        WORKSPACE_CATEGORIES[0];
+        categories.find((cat) => cat.id === activeCategoryId) ?? categories[0];
 
-    const allVariants = WORKSPACE_CATEGORIES.flatMap((cat) => cat.variants);
+    const allVariants = categories.flatMap((cat) => cat.variants);
 
     const selectedEntries = allVariants
         .filter((variant) => (selectedCounts[variant.id] ?? 0) > 0)
@@ -72,8 +85,8 @@ export function GarmentSelection({
                 </div>
 
                 {/* Category tabs */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {WORKSPACE_CATEGORIES.map((category) => {
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    {categories.map((category) => {
                         const isActive = category.id === activeCategoryId;
                         const categorySelectedCount = category.variants.reduce(
                             (sum, v) => sum + (selectedCounts[v.id] ?? 0),
@@ -130,142 +143,186 @@ export function GarmentSelection({
 
                 {/* Variants inside active category */}
                 <div className="space-y-3 border-t border-[#EFECE3] pt-5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <h3 className="text-xs font-semibold tracking-[0.12em] text-[#6E6B64] uppercase">
                             {activeCategory.name} Designs (
                             {activeCategory.variants.length})
                         </h3>
+
+                        <button
+                            type="button"
+                            onClick={() => setCreateModalOpen(true)}
+                            className="cursor-pointer rounded-[2px] border border-[#DD3910] bg-white px-3 py-1.5 text-xs font-semibold text-[#DD3910] transition-colors hover:bg-[#DD3910] hover:text-white"
+                        >
+                            + Create New Pattern
+                        </button>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {activeCategory.variants.map((variant) => {
-                            const qty = selectedCounts[variant.id] ?? 0;
-                            const isSelected = qty > 0;
-                            return (
-                                <div
-                                    key={variant.id}
-                                    className={`flex flex-col justify-between rounded-[4px] border p-4 transition-colors ${
-                                        isSelected
-                                            ? 'border-[#DD3910] bg-[#FFF4F0]/55'
-                                            : 'border-[#DFDACF] bg-[#FAF8F2]'
-                                    }`}
-                                >
-                                    <div>
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <h4 className="text-sm font-bold text-[#252525]">
-                                                    {variant.name}
-                                                </h4>
-                                                <p className="mt-0.5 text-xs text-[#6E6B64]">
-                                                    {variant.description}
-                                                </p>
+                    {activeCategory.variants.length > 0 ? (
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            {activeCategory.variants.map((variant) => {
+                                const qty = selectedCounts[variant.id] ?? 0;
+                                const isSelected = qty > 0;
+                                return (
+                                    <div
+                                        key={variant.id}
+                                        className={`flex flex-col justify-between rounded-[4px] border p-4 transition-colors ${
+                                            isSelected
+                                                ? 'border-[#DD3910] bg-[#FFF4F0]/55'
+                                                : 'border-[#DFDACF] bg-[#FAF8F2]'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <h4 className="text-sm font-bold text-[#252525]">
+                                                        {variant.name}
+                                                    </h4>
+                                                    <p className="mt-0.5 text-xs text-[#6E6B64]">
+                                                        {variant.description}
+                                                    </p>
+                                                </div>
+                                                <span className="shrink-0 rounded-[2px] border border-[#DFDACF] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6E6B64]">
+                                                    {variant.pieces.length} pcs
+                                                </span>
                                             </div>
-                                            <span className="shrink-0 rounded-[2px] border border-[#DFDACF] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6E6B64]">
-                                                {variant.pieces.length} pcs
-                                            </span>
-                                        </div>
 
-                                        {/* Mini piece silhouette strip */}
-                                        <div className="mt-3 flex flex-wrap gap-1.5">
-                                            {variant.pieces
-                                                .slice(0, 6)
-                                                .map((piece) => (
-                                                    <div
-                                                        key={piece.id}
-                                                        title={piece.name}
-                                                        className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-[#E5E1D6] bg-white p-1"
-                                                    >
-                                                        <svg
-                                                            viewBox={`0 0 ${piece.width} ${piece.height}`}
-                                                            className="max-h-full max-w-full"
-                                                            aria-hidden="true"
+                                            {/* Mini piece silhouette strip */}
+                                            <div className="mt-3 flex flex-wrap gap-1.5">
+                                                {variant.pieces
+                                                    .slice(0, 6)
+                                                    .map((piece) => (
+                                                        <div
+                                                            key={piece.id}
+                                                            title={piece.name}
+                                                            className="flex h-11 w-11 items-center justify-center rounded-[2px] border border-[#E5E1D6] bg-white p-1"
                                                         >
-                                                            <path
-                                                                d={piece.path}
-                                                                fill="#FAF8F2"
-                                                                stroke={
-                                                                    isSelected
-                                                                        ? '#DD3910'
-                                                                        : '#252525'
-                                                                }
-                                                                strokeWidth={4}
-                                                                strokeLinejoin="round"
-                                                            />
-                                                        </svg>
-                                                    </div>
-                                                ))}
+                                                            <svg
+                                                                viewBox={`0 0 ${piece.width} ${piece.height}`}
+                                                                className="max-h-full max-w-full"
+                                                                aria-hidden="true"
+                                                            >
+                                                                <path
+                                                                    d={
+                                                                        piece.path
+                                                                    }
+                                                                    fill="#FAF8F2"
+                                                                    stroke={
+                                                                        isSelected
+                                                                            ? '#DD3910'
+                                                                            : '#252525'
+                                                                    }
+                                                                    strokeWidth={
+                                                                        4
+                                                                    }
+                                                                    strokeLinejoin="round"
+                                                                />
+                                                            </svg>
+                                                        </div>
+                                                    ))}
+                                            </div>
+                                            <p className="mt-2 truncate text-[11px] text-[#6E6B64]">
+                                                {variant.pieces
+                                                    .map((p) => p.name)
+                                                    .join(' · ')}
+                                            </p>
                                         </div>
-                                        <p className="mt-2 truncate text-[11px] text-[#6E6B64]">
-                                            {variant.pieces
-                                                .map((p) => p.name)
-                                                .join(' · ')}
-                                        </p>
-                                    </div>
 
-                                    <div className="mt-4 flex items-center justify-between border-t border-[#E5E1D6] pt-3">
-                                        {isSelected ? (
-                                            <>
-                                                <div className="inline-flex items-center gap-1.5">
+                                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E1D6] pt-3">
+                                            {isSelected ? (
+                                                <div className="flex items-center gap-3">
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Decrease ${variant.name} quantity`}
+                                                            onClick={() =>
+                                                                updateVariantQty(
+                                                                    variant,
+                                                                    qty - 1,
+                                                                )
+                                                            }
+                                                            className="h-7 w-7 cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white text-xs font-bold text-[#252525] hover:border-[#DD3910]"
+                                                        >
+                                                            &minus;
+                                                        </button>
+                                                        <span className="min-w-[24px] text-center text-xs font-bold text-[#252525] tabular-nums">
+                                                            {qty}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Increase ${variant.name} quantity`}
+                                                            onClick={() =>
+                                                                updateVariantQty(
+                                                                    variant,
+                                                                    qty + 1,
+                                                                )
+                                                            }
+                                                            className="h-7 w-7 cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white text-xs font-bold text-[#252525] hover:border-[#DD3910]"
+                                                        >
+                                                            +
+                                                        </button>
+                                                    </div>
+
                                                     <button
                                                         type="button"
-                                                        aria-label={`Decrease ${variant.name} quantity`}
                                                         onClick={() =>
                                                             updateVariantQty(
                                                                 variant,
-                                                                qty - 1,
+                                                                0,
                                                             )
                                                         }
-                                                        className="h-7 w-7 cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white text-xs font-bold text-[#252525] hover:border-[#DD3910]"
+                                                        className="cursor-pointer text-xs font-semibold text-[#DD3910] hover:underline"
                                                     >
-                                                        &minus;
-                                                    </button>
-                                                    <span className="min-w-[24px] text-center text-xs font-bold text-[#252525] tabular-nums">
-                                                        {qty}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        aria-label={`Increase ${variant.name} quantity`}
-                                                        onClick={() =>
-                                                            updateVariantQty(
-                                                                variant,
-                                                                qty + 1,
-                                                            )
-                                                        }
-                                                        className="h-7 w-7 cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white text-xs font-bold text-[#252525] hover:border-[#DD3910]"
-                                                    >
-                                                        +
+                                                        Deselect
                                                     </button>
                                                 </div>
-
+                                            ) : (
                                                 <button
                                                     type="button"
                                                     onClick={() =>
                                                         updateVariantQty(
                                                             variant,
-                                                            0,
+                                                            1,
                                                         )
                                                     }
-                                                    className="cursor-pointer text-xs font-semibold text-[#DD3910] hover:underline"
+                                                    className="flex-1 cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white py-1.5 text-xs font-semibold text-[#252525] transition-colors hover:border-[#DD3910] hover:text-[#DD3910]"
                                                 >
-                                                    Deselect
+                                                    + Select Design
                                                 </button>
-                                            </>
-                                        ) : (
+                                            )}
+
                                             <button
                                                 type="button"
                                                 onClick={() =>
-                                                    updateVariantQty(variant, 1)
+                                                    setEditingVariant(variant)
                                                 }
-                                                className="w-full cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white py-1.5 text-xs font-semibold text-[#252525] transition-colors hover:border-[#DD3910] hover:text-[#DD3910]"
+                                                className="cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#6E6B64] transition-colors hover:border-[#252525]/40 hover:text-[#252525]"
                                             >
-                                                + Select Design
+                                                Edit Pattern
                                             </button>
-                                        )}
+                                        </div>
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <div className="rounded-[4px] border border-dashed border-[#C9C2B2] bg-[#FAF8F2] px-6 py-10 text-center">
+                            <p className="text-sm font-semibold text-[#252525]">
+                                No custom patterns created yet.
+                            </p>
+                            <p className="mt-1 text-xs text-[#6E6B64]">
+                                Create your own garment pattern with custom
+                                piece sizes or uploaded SVG paths.
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => setCreateModalOpen(true)}
+                                className="mt-4 cursor-pointer rounded-[2px] bg-[#DD3910] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B82D0B]"
+                            >
+                                + Create New Pattern
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -350,6 +407,35 @@ export function GarmentSelection({
                     </div>
                 </div>
             </aside>
+
+            <PatternEditorModal
+                key="create-pattern"
+                open={createModalOpen}
+                mode="create"
+                categoryId={activeCategoryId}
+                onClose={() => setCreateModalOpen(false)}
+                onSave={(variant) => {
+                    onCreateVariant(variant);
+                    updateVariantQty(variant, 1);
+                }}
+            />
+
+            {editingVariant && (
+                <PatternEditorModal
+                    key={editingVariant.id}
+                    open
+                    mode="edit"
+                    categoryId={editingVariant.categoryId}
+                    initialVariant={editingVariant}
+                    onClose={() => setEditingVariant(null)}
+                    onSave={(updated) => {
+                        onUpdateVariant(updated);
+                        if ((selectedCounts[updated.id] ?? 0) === 0) {
+                            updateVariantQty(updated, 1);
+                        }
+                    }}
+                />
+            )}
         </div>
     );
 }

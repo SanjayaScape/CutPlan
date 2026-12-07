@@ -36,8 +36,8 @@ export default function Welcome() {
                 <StickyNavbar />
                 <HeroSection />
                 <main>
-                    <FeaturesSection />
                     <NestingSimulator />
+                    <FeaturesSection />
                     <TestimonialSection />
                     <ClosingCTA />
                 </main>

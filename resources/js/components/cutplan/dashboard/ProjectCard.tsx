@@ -6,6 +6,7 @@ interface ProjectCardProps {
     onOpen: (project: MockProject) => void;
     onRename: (project: MockProject) => void;
     onDelete: (project: MockProject) => void;
+    onTogglePin: (project: MockProject) => void;
 }
 
 export function ProjectCard({
@@ -13,6 +14,7 @@ export function ProjectCard({
     onOpen,
     onRename,
     onDelete,
+    onTogglePin,
 }: ProjectCardProps) {
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement | null>(null);
@@ -64,11 +66,18 @@ export function ProjectCard({
                         {project.categoryLabel} &middot; {project.pieceCount}{' '}
                         pieces
                     </span>
-                    <span
-                        className={`rounded-[2px] border px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass}`}
-                    >
-                        {project.status}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                        {project.pinned && (
+                            <span className="rounded-[2px] border border-[#DD3910]/35 bg-[#FFF4F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#DD3910]">
+                                Pinned
+                            </span>
+                        )}
+                        <span
+                            className={`rounded-[2px] border px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass}`}
+                        >
+                            {project.status}
+                        </span>
+                    </div>
                 </div>
 
                 <div className="relative z-10 mt-4 flex h-24 items-center justify-center gap-4">
@@ -147,6 +156,17 @@ export function ProjectCard({
                                     role="menuitem"
                                     onClick={() => {
                                         setMenuOpen(false);
+                                        onTogglePin(project);
+                                    }}
+                                    className="block w-full cursor-pointer px-3 py-1.5 text-left text-xs font-medium text-[#252525] hover:bg-[#FAF8F2]"
+                                >
+                                    {project.pinned ? 'Unpin' : 'Pin Project'}
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                        setMenuOpen(false);
                                         onRename(project);
                                     }}
                                     className="block w-full cursor-pointer px-3 py-1.5 text-left text-xs font-medium text-[#252525] hover:bg-[#FAF8F2]"
@@ -177,6 +197,24 @@ export function ProjectCard({
                     >
                         <span>Continue Working</span>
                         <span aria-hidden="true">&rarr;</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => onTogglePin(project)}
+                        aria-pressed={Boolean(project.pinned)}
+                        aria-label={
+                            project.pinned
+                                ? `Unpin ${project.name}`
+                                : `Pin ${project.name}`
+                        }
+                        className={`cursor-pointer rounded-[2px] border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                            project.pinned
+                                ? 'border-[#DD3910]/40 bg-[#FFF4F0] text-[#DD3910]'
+                                : 'border-[#DFDACF] bg-[#FAF8F2] text-[#6E6B64] hover:border-[#252525]/30 hover:text-[#252525]'
+                        }`}
+                    >
+                        {project.pinned ? 'Pinned' : 'Pin'}
                     </button>
                 </div>
             </div>

@@ -7,14 +7,12 @@ interface DashboardSidebarProps {
     activeSection: DashboardSection;
     onSelectSection: (section: DashboardSection) => void;
     username: string;
-    projectCount: number;
     onRequestSignOut: () => void;
 }
 
 interface NavItem {
     id: DashboardSection;
     label: string;
-    badge?: number;
     icon: ReactNode;
 }
 
@@ -22,7 +20,6 @@ export function DashboardSidebar({
     activeSection,
     onSelectSection,
     username,
-    projectCount,
     onRequestSignOut,
 }: DashboardSidebarProps) {
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -84,7 +81,6 @@ export function DashboardSidebar({
         {
             id: 'projects',
             label: 'My Projects',
-            badge: projectCount,
             icon: (
                 <svg
                     viewBox="0 0 20 20"
@@ -187,17 +183,6 @@ export function DashboardSidebar({
                     </span>
                     <span>{item.label}</span>
                 </span>
-                {typeof item.badge === 'number' && (
-                    <span
-                        className={`rounded-[2px] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                            isActive
-                                ? 'bg-white/20 text-white'
-                                : 'bg-[#EFECE3] text-[#6E6B64]'
-                        }`}
-                    >
-                        {item.badge}
-                    </span>
-                )}
             </button>
         );
     };
@@ -271,30 +256,66 @@ export function DashboardSidebar({
                         <div className="space-y-1">
                             {secondaryItems.map(renderNavButton)}
                         </div>
-                        <div className="mt-4 flex items-center justify-between border-t border-[#DFDACF] pt-4">
-                            <div className="flex items-center gap-2.5">
-                                <span className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] bg-[#252525] text-xs font-bold text-white">
-                                    {initials}
-                                </span>
-                                <div>
-                                    <p className="text-xs font-semibold text-[#252525]">
-                                        {username}
-                                    </p>
-                                    <p className="text-[11px] text-[#6E6B64]">
-                                        Atelier Studio
-                                    </p>
-                                </div>
-                            </div>
+                        <div className="mt-4 border-t border-[#DFDACF] pt-4">
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setMobileOpen(false);
-                                    onRequestSignOut();
-                                }}
-                                className="cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-3 py-1.5 text-xs font-semibold text-[#252525] transition-colors hover:border-[#DD3910] hover:text-[#DD3910]"
+                                onClick={() =>
+                                    setProfileMenuOpen((prev) => !prev)
+                                }
+                                aria-expanded={profileMenuOpen}
+                                className="flex w-full cursor-pointer items-center justify-between rounded-[2px] p-2 text-left transition-colors hover:bg-[#EFECE3]"
                             >
-                                Sign Out
+                                <div className="flex items-center gap-2.5">
+                                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] bg-[#252525] text-xs font-bold text-white">
+                                        {initials}
+                                    </span>
+                                    <div>
+                                        <p className="text-xs font-semibold text-[#252525]">
+                                            {username}
+                                        </p>
+                                        <p className="text-[11px] text-[#6E6B64]">
+                                            Pattern Maker
+                                        </p>
+                                    </div>
+                                </div>
+                                <svg
+                                    viewBox="0 0 16 16"
+                                    fill="none"
+                                    className={`h-3.5 w-3.5 shrink-0 text-[#6E6B64] transition-transform ${
+                                        profileMenuOpen ? 'rotate-180' : ''
+                                    }`}
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M4 6L8 10L12 6"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="square"
+                                    />
+                                </svg>
                             </button>
+
+                            {profileMenuOpen && (
+                                <div className="mt-2 rounded-[2px] border border-[#DFDACF] bg-white p-1.5">
+                                    <Link
+                                        href="/"
+                                        className="flex w-full items-center justify-between rounded-[2px] px-2.5 py-2 text-left text-xs font-medium text-[#252525] hover:bg-[#FAF8F2]"
+                                    >
+                                        <span>Landing Page</span>
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setProfileMenuOpen(false);
+                                            setMobileOpen(false);
+                                            onRequestSignOut();
+                                        }}
+                                        className="flex w-full cursor-pointer items-center justify-between rounded-[2px] px-2.5 py-2 text-left text-xs font-semibold text-[#DD3910] hover:bg-[#FFF4F0]"
+                                    >
+                                        <span>Sign Out</span>
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </nav>
                 )}
@@ -338,23 +359,26 @@ export function DashboardSidebar({
                     </nav>
                 </div>
 
-                {/* Bottom User Profile & Sign Out */}
+                {/* Bottom User Profile */}
                 <div className="relative border-t border-[#DFDACF] pt-5">
                     {profileMenuOpen && (
                         <div className="mb-2 rounded-[2px] border border-[#DFDACF] bg-white p-1.5">
-                            <button
-                                type="button"
-                                onClick={() => handleNavClick('settings')}
-                                className="flex w-full cursor-pointer items-center justify-between rounded-[2px] px-2.5 py-2 text-left text-xs font-medium text-[#252525] hover:bg-[#FAF8F2]"
-                            >
-                                <span>Workspace Settings</span>
-                            </button>
                             <Link
                                 href="/"
                                 className="flex w-full items-center justify-between rounded-[2px] px-2.5 py-2 text-left text-xs font-medium text-[#252525] hover:bg-[#FAF8F2]"
                             >
                                 <span>Landing Page</span>
                             </Link>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setProfileMenuOpen(false);
+                                    onRequestSignOut();
+                                }}
+                                className="flex w-full cursor-pointer items-center justify-between rounded-[2px] px-2.5 py-2 text-left text-xs font-semibold text-[#DD3910] hover:bg-[#FFF4F0]"
+                            >
+                                <span>Sign Out</span>
+                            </button>
                         </div>
                     )}
 
@@ -380,7 +404,9 @@ export function DashboardSidebar({
                         <svg
                             viewBox="0 0 16 16"
                             fill="none"
-                            className="h-3.5 w-3.5 shrink-0 text-[#6E6B64]"
+                            className={`h-3.5 w-3.5 shrink-0 text-[#6E6B64] transition-transform ${
+                                profileMenuOpen ? 'rotate-180' : ''
+                            }`}
                             aria-hidden="true"
                         >
                             <path
@@ -390,27 +416,6 @@ export function DashboardSidebar({
                                 strokeLinecap="square"
                             />
                         </svg>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={onRequestSignOut}
-                        className="mt-2 flex w-full cursor-pointer items-center gap-2.5 rounded-[2px] px-3 py-2 text-xs font-semibold text-[#6E6B64] transition-colors hover:bg-[#EFECE3] hover:text-[#DD3910]"
-                    >
-                        <svg
-                            viewBox="0 0 20 20"
-                            fill="none"
-                            className="h-4 w-4 shrink-0"
-                            aria-hidden="true"
-                        >
-                            <path
-                                d="M8 4H4.5V16H8M12 6.5L15.5 10L12 13.5M15 10H7.5"
-                                stroke="currentColor"
-                                strokeWidth="1.6"
-                                strokeLinecap="square"
-                            />
-                        </svg>
-                        <span>Sign Out</span>
                     </button>
                 </div>
             </aside>

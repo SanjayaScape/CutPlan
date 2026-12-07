@@ -65,7 +65,7 @@ export function NewNestingCTA() {
                         href="/workspace"
                         className="inline-flex items-center justify-center gap-3 rounded-[2px] bg-[#F3F1E9] px-7 py-3.5 text-sm font-semibold tracking-wide text-[#DD3910] transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#DD3910] focus-visible:outline-none"
                     >
-                        <span>Start New Nesting</span>
+                        <span>Start New Project</span>
                         <img
                             src="/add.png"
                             alt=""
