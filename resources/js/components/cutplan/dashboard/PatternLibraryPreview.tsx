@@ -1,21 +1,26 @@
 import { PatternCategoryCard } from './PatternCategoryCard';
-import type { PatternCategoryId, PatternCategoryItem } from './types';
+import type { PatternCategoryItem, PatternFilterId } from './types';
 
 interface PatternLibraryPreviewProps {
     categories: PatternCategoryItem[];
+    totalCount?: number;
     searchQuery: string;
     onSearchChange: (value: string) => void;
-    activeFilter: PatternCategoryId | 'all';
-    onFilterChange: (filter: PatternCategoryId | 'all') => void;
+    activeFilter: PatternFilterId;
+    onFilterChange: (filter: PatternFilterId) => void;
     onSelectCategory: (category: PatternCategoryItem) => void;
+    onEditCategory?: (category: PatternCategoryItem) => void;
+    onDeleteCategory?: (category: PatternCategoryItem) => void;
+    onTogglePinCategory?: (category: PatternCategoryItem) => void;
     onAddPattern: () => void;
 }
 
 const PATTERN_FILTERS: Array<{
-    id: PatternCategoryId | 'all';
+    id: PatternFilterId;
     label: string;
 }> = [
     { id: 'all', label: 'All' },
+    { id: 'pinned', label: 'Pinned' },
     { id: 'shirts', label: 'Shirts' },
     { id: 'trousers', label: 'Trousers' },
     { id: 'hoodies', label: 'Hoodies' },
@@ -25,13 +30,18 @@ const PATTERN_FILTERS: Array<{
 
 export function PatternLibraryPreview({
     categories,
+    totalCount = categories.length,
     searchQuery,
     onSearchChange,
     activeFilter,
     onFilterChange,
     onSelectCategory,
+    onEditCategory,
+    onDeleteCategory,
+    onTogglePinCategory,
     onAddPattern,
 }: PatternLibraryPreviewProps) {
+    const hasFilter = searchQuery.trim() !== '' || activeFilter !== 'all';
     return (
         <section aria-labelledby="pattern-library-heading">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -99,6 +109,9 @@ export function PatternLibraryPreview({
                             key={category.id}
                             category={category}
                             onSelect={onSelectCategory}
+                            onEdit={onEditCategory}
+                            onDelete={onDeleteCategory}
+                            onTogglePin={onTogglePinCategory}
                             className="w-full shrink-0 snap-start md:w-[calc((100%-1.25rem)/2)] xl:w-[calc((100%-2.5rem)/3)]"
                         />
                     ))}
@@ -106,18 +119,30 @@ export function PatternLibraryPreview({
             ) : (
                 <div className="mt-6 rounded-[4px] border border-dashed border-[#C9C2B2] bg-[#FAF8F2] px-6 py-10 text-center">
                     <p className="text-sm font-semibold text-[#252525]">
-                        No patterns match the current filter.
+                        {hasFilter && totalCount > 0
+                            ? 'No patterns match the current filter.'
+                            : 'No patterns in your library yet.'}
                     </p>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onSearchChange('');
-                            onFilterChange('all');
-                        }}
-                        className="mt-3 cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-4 py-2 text-xs font-semibold text-[#252525] hover:border-[#DD3910]"
-                    >
-                        Reset Filters
-                    </button>
+                    {hasFilter && totalCount > 0 ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onSearchChange('');
+                                onFilterChange('all');
+                            }}
+                            className="mt-3 cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-4 py-2 text-xs font-semibold text-[#252525] hover:border-[#DD3910]"
+                        >
+                            Reset Filters
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={onAddPattern}
+                            className="mt-3 cursor-pointer rounded-[2px] bg-[#DD3910] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B82D0B]"
+                        >
+                            + Add New Pattern
+                        </button>
+                    )}
                 </div>
             )}
         </section>

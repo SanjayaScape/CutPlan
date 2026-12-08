@@ -4,11 +4,16 @@ use App\Http\Controllers\Account\PasswordController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\SessionController;
 use App\Http\Controllers\Auth\AuthErrorController;
+use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RefreshTokenController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardPatternController;
+use App\Http\Controllers\DashboardPreferenceController;
+use App\Http\Controllers\DashboardProjectController;
 use App\Http\Controllers\ProjectController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +35,9 @@ Route::middleware('jwt.guest')->group(function (): void {
     Route::post('/login', [LoginController::class, 'store'])
         ->middleware('throttle:auth-login')
         ->name('login.store');
+    Route::post('/login/demo', [DemoLoginController::class, 'store'])
+        ->middleware('throttle:auth-login')
+        ->name('login.demo');
 
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])
@@ -77,8 +85,27 @@ Route::middleware('jwt.auth')->group(function (): void {
         ->name('account.sessions.revoke-all');
 });
 
-Route::middleware(['jwt.auth', 'jwt.verified'])->group(function (): void {
-    Route::inertia('/dashboard', 'dashboard')->name('dashboard');
+Route::middleware(['jwt.auth'])->group(function (): void {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/dashboard/projects', [DashboardProjectController::class, 'store'])
+        ->name('dashboard.projects.store');
+    Route::patch('/dashboard/projects/{project}', [DashboardProjectController::class, 'update'])
+        ->name('dashboard.projects.update');
+    Route::patch('/dashboard/projects/{project}/pin', [DashboardProjectController::class, 'togglePin'])
+        ->name('dashboard.projects.pin');
+    Route::delete('/dashboard/projects/{project}', [DashboardProjectController::class, 'destroy'])
+        ->name('dashboard.projects.destroy');
+    Route::post('/dashboard/patterns', [DashboardPatternController::class, 'store'])
+        ->name('dashboard.patterns.store');
+    Route::patch('/dashboard/patterns/pin', [DashboardPatternController::class, 'togglePin'])
+        ->name('dashboard.patterns.pin');
+    Route::patch('/dashboard/patterns/{pattern}', [DashboardPatternController::class, 'update'])
+        ->name('dashboard.patterns.update');
+    Route::delete('/dashboard/patterns/{pattern}', [DashboardPatternController::class, 'destroy'])
+        ->name('dashboard.patterns.destroy');
+    Route::patch('/dashboard/preferences', [DashboardPreferenceController::class, 'update'])
+        ->name('dashboard.preferences.update');
+
     Route::inertia('/workspace', 'workspace')->name('workspace');
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 });

@@ -49,7 +49,7 @@ export default function ChangePassword() {
 
         form.put('/account/password', {
             onSuccess: () => form.reset(),
-            onError: () => form.reset('password', 'password_confirmation'),
+            onError: () => form.reset('password_confirmation'),
         });
     };
 

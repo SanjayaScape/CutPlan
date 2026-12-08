@@ -17,7 +17,6 @@ interface RecentProjectsProps {
     onDeleteProject: (project: MockProject) => void;
     onTogglePin: (project: MockProject) => void;
     onCreateProject: () => void;
-    onRestoreDefaults: () => void;
 }
 
 const PROJECT_FILTERS: Array<{ id: ProjectFilterId; label: string }> = [
@@ -44,7 +43,6 @@ export function RecentProjects({
     onDeleteProject,
     onTogglePin,
     onCreateProject,
-    onRestoreDefaults,
 }: RecentProjectsProps) {
     const hasAnyVisible =
         pinnedProjects.length > 0 ||
@@ -200,7 +198,7 @@ export function RecentProjects({
                     <p className="mt-1 text-xs text-[#6E6B64]">
                         {searchQuery.trim() || activeFilter !== 'all'
                             ? 'Try clearing your search or switching to All projects.'
-                            : 'Start a new project or restore the sample studio projects.'}
+                            : 'Start a new cutting plan to begin organizing your fabric layouts.'}
                     </p>
                     <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                         {searchQuery.trim() || activeFilter !== 'all' ? (
@@ -224,10 +222,10 @@ export function RecentProjects({
                                 </a>
                                 <button
                                     type="button"
-                                    onClick={onRestoreDefaults}
+                                    onClick={onCreateProject}
                                     className="cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-4 py-2 text-xs font-semibold text-[#252525] transition-colors hover:border-[#252525]/40"
                                 >
-                                    Restore Sample Projects
+                                    + Quick Create Project
                                 </button>
                             </>
                         )}

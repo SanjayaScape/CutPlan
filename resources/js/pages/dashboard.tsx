@@ -1,58 +1,54 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { SharedAuthPageProps } from '../types';
 import { DashboardLayout } from '../components/cutplan/dashboard/DashboardLayout';
 import {
     AddPatternModal,
     CreateProjectModal,
+    EditPatternModal,
     ProjectPreviewModal,
     RenameProjectModal,
     SignOutConfirmModal,
 } from '../components/cutplan/dashboard/DashboardModals';
-import {
-    INITIAL_MOCK_PROJECTS,
-    PATTERN_CATEGORIES,
-} from '../components/cutplan/dashboard/mockData';
 import { NewNestingCTA } from '../components/cutplan/dashboard/NewNestingCTA';
 import { PatternLibraryPreview } from '../components/cutplan/dashboard/PatternLibraryPreview';
 import { RecentProjects } from '../components/cutplan/dashboard/RecentProjects';
 import { SettingsView } from '../components/cutplan/dashboard/SettingsView';
 import type {
+    DashboardPageProps,
+    DashboardProject,
     DashboardSection,
-    MockProject,
-    PatternCategoryId,
     PatternCategoryItem,
+    PatternFilterId,
     ProjectFilterId,
 } from '../components/cutplan/dashboard/types';
 import { WelcomeSection } from '../components/cutplan/dashboard/WelcomeSection';
+import type { SharedAuthPageProps } from '../types';
 
-export default function Dashboard() {
-    const { auth } = usePage<SharedAuthPageProps>().props;
+export default function Dashboard({
+    projects,
+    patternLibrary,
+    dashboardError,
+}: DashboardPageProps) {
+    const { auth, flash } = usePage<SharedAuthPageProps>().props;
+    const username = auth.user?.name ?? 'Pattern Maker';
+
     const [activeSection, setActiveSection] =
         useState<DashboardSection>('overview');
-    const [username, setUsername] = useState(auth.user?.name ?? 'Raka Pratama');
-    const [projects, setProjects] = useState<MockProject[]>(
-        INITIAL_MOCK_PROJECTS,
-    );
-    const [patterns, setPatterns] =
-        useState<PatternCategoryItem[]>(PATTERN_CATEGORIES);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [projectFilter, setProjectFilter] = useState<ProjectFilterId>('all');
     const [showAllProjects, setShowAllProjects] = useState(false);
     const [patternSearchQuery, setPatternSearchQuery] = useState('');
-    const [patternFilter, setPatternFilter] = useState<
-        PatternCategoryId | 'all'
-    >('all');
+    const [patternFilter, setPatternFilter] = useState<PatternFilterId>('all');
 
-    const [previewProject, setPreviewProject] = useState<MockProject | null>(
-        null,
-    );
-    const [renamingProject, setRenamingProject] = useState<MockProject | null>(
-        null,
-    );
+    const [previewProject, setPreviewProject] =
+        useState<DashboardProject | null>(null);
+    const [renamingProject, setRenamingProject] =
+        useState<DashboardProject | null>(null);
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [addPatternModalOpen, setAddPatternModalOpen] = useState(false);
+    const [editingPattern, setEditingPattern] =
+        useState<PatternCategoryItem | null>(null);
     const [signOutModalOpen, setSignOutModalOpen] = useState(false);
 
     const overviewRef = useRef<HTMLDivElement | null>(null);
@@ -151,7 +147,7 @@ export default function Dashboard() {
     const { pinnedProjects, recentProjects, totalRecentCount } = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
 
-        const matchesFilterAndSearch = (project: MockProject) => {
+        const matchesFilterAndSearch = (project: DashboardProject) => {
             if (projectFilter === 'pinned' && !project.pinned) {
                 return false;
             }
@@ -168,7 +164,8 @@ export default function Dashboard() {
             return (
                 project.name.toLowerCase().includes(query) ||
                 project.categoryLabel.toLowerCase().includes(query) ||
-                project.fabricSpec.toLowerCase().includes(query)
+                project.fabricSpec.toLowerCase().includes(query) ||
+                (project.description ?? '').toLowerCase().includes(query)
             );
         };
 
@@ -196,8 +193,15 @@ export default function Dashboard() {
     const filteredPatterns = useMemo(() => {
         const query = patternSearchQuery.trim().toLowerCase();
 
-        return patterns.filter((pattern) => {
-            if (patternFilter !== 'all' && pattern.category !== patternFilter) {
+        const matching = patternLibrary.filter((pattern) => {
+            if (patternFilter === 'pinned' && !pattern.pinned) {
+                return false;
+            }
+            if (
+                patternFilter !== 'all' &&
+                patternFilter !== 'pinned' &&
+                pattern.category !== patternFilter
+            ) {
                 return false;
             }
             if (!query) {
@@ -208,78 +212,28 @@ export default function Dashboard() {
                 pattern.subtitle.toLowerCase().includes(query)
             );
         });
-    }, [patterns, patternSearchQuery, patternFilter]);
 
-    const handleOpenProject = (project: MockProject) => {
-        const openedProject: MockProject = {
-            ...project,
-            lastEdited: 'Opened just now',
-            editedAt: Date.now(),
-        };
-        setProjects((prev) =>
-            prev.map((item) => (item.id === project.id ? openedProject : item)),
+        return [...matching].sort(
+            (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0),
         );
-        setPreviewProject(openedProject);
+    }, [patternLibrary, patternSearchQuery, patternFilter]);
+
+    const handleOpenProject = (project: DashboardProject) => {
+        setPreviewProject(project);
     };
 
-    const handleRenameConfirm = (projectId: string, nextName: string) => {
-        setProjects((prev) =>
-            prev.map((item) =>
-                item.id === projectId
-                    ? {
-                          ...item,
-                          name: nextName,
-                          lastEdited: 'Edited just now',
-                          editedAt: Date.now(),
-                      }
-                    : item,
-            ),
-        );
-        setRenamingProject(null);
-    };
-
-    const handleTogglePin = (project: MockProject) => {
-        setProjects((prev) =>
-            prev.map((item) =>
-                item.id === project.id
-                    ? { ...item, pinned: !item.pinned }
-                    : item,
-            ),
+    const handleTogglePin = (project: DashboardProject) => {
+        router.patch(
+            `/dashboard/projects/${project.id}/pin`,
+            {},
+            { preserveScroll: true },
         );
     };
 
-    const handleDeleteProject = (project: MockProject) => {
-        setProjects((prev) => prev.filter((item) => item.id !== project.id));
-    };
-
-    const handleCreateProject = (
-        name: string,
-        categoryId: PatternCategoryId,
-        fabric: string,
-    ) => {
-        const category =
-            patterns.find((cat) => cat.category === categoryId) ?? patterns[0];
-
-        const nextProject: MockProject = {
-            id: `proj-${Date.now()}`,
-            name,
-            category: category.category,
-            categoryLabel: category.name,
-            fabricSpec: fabric,
-            pieceCount: category.pieceCount,
-            lastEdited: 'Created just now',
-            editedAt: Date.now(),
-            pinned: false,
-            status: 'Draft',
-            previewPaths: category.previewPaths,
-            pieceLabels: category.samplePieces.map((piece) => piece.name),
-        };
-
-        setProjects((prev) => [nextProject, ...prev]);
-    };
-
-    const handleAddPattern = (newPattern: PatternCategoryItem) => {
-        setPatterns((prev) => [...prev, newPattern]);
+    const handleDeleteProject = (project: DashboardProject) => {
+        router.delete(`/dashboard/projects/${project.id}`, {
+            preserveScroll: true,
+        });
     };
 
     const handleSelectCategory = (category: PatternCategoryItem) => {
@@ -288,7 +242,24 @@ export default function Dashboard() {
         );
     };
 
-    const nextPatternNumber = String(patterns.length + 1).padStart(2, '0');
+    const handleDeletePattern = (category: PatternCategoryItem) => {
+        if (!category.numericId) {
+            return;
+        }
+        router.delete(`/dashboard/patterns/${category.numericId}`, {
+            preserveScroll: true,
+        });
+    };
+
+    const handleTogglePinPattern = (category: PatternCategoryItem) => {
+        router.patch(
+            '/dashboard/patterns/pin',
+            { pattern_key: category.id },
+            { preserveScroll: true },
+        );
+    };
+
+    const activeError = dashboardError ?? flash?.error ?? null;
 
     return (
         <>
@@ -299,6 +270,15 @@ export default function Dashboard() {
                 username={username}
                 onRequestSignOut={() => setSignOutModalOpen(true)}
             >
+                {activeError && (
+                    <div
+                        role="alert"
+                        className="mb-6 rounded-[2px] border border-[#DD3910] bg-[#FFF4F0] px-4 py-3 text-xs font-medium text-[#DD3910]"
+                    >
+                        {activeError}
+                    </div>
+                )}
+
                 {isWorkspacePage ? (
                     <div className="space-y-12 lg:space-y-14">
                         <div
@@ -334,9 +314,6 @@ export default function Dashboard() {
                                 onDeleteProject={handleDeleteProject}
                                 onTogglePin={handleTogglePin}
                                 onCreateProject={() => setCreateModalOpen(true)}
-                                onRestoreDefaults={() =>
-                                    setProjects(INITIAL_MOCK_PROJECTS)
-                                }
                             />
                         </div>
 
@@ -347,11 +324,15 @@ export default function Dashboard() {
                         >
                             <PatternLibraryPreview
                                 categories={filteredPatterns}
+                                totalCount={patternLibrary.length}
                                 searchQuery={patternSearchQuery}
                                 onSearchChange={setPatternSearchQuery}
                                 activeFilter={patternFilter}
                                 onFilterChange={setPatternFilter}
                                 onSelectCategory={handleSelectCategory}
+                                onEditCategory={setEditingPattern}
+                                onDeleteCategory={handleDeletePattern}
+                                onTogglePinCategory={handleTogglePinPattern}
                                 onAddPattern={() =>
                                     setAddPatternModalOpen(true)
                                 }
@@ -359,10 +340,7 @@ export default function Dashboard() {
                         </div>
                     </div>
                 ) : (
-                    <SettingsView
-                        username={username}
-                        onUpdateUsername={setUsername}
-                    />
+                    <SettingsView key={username} username={username} />
                 )}
             </DashboardLayout>
 
@@ -376,22 +354,26 @@ export default function Dashboard() {
                     key={renamingProject.id}
                     project={renamingProject}
                     onClose={() => setRenamingProject(null)}
-                    onConfirm={handleRenameConfirm}
                 />
             )}
 
             <CreateProjectModal
                 open={createModalOpen}
                 onClose={() => setCreateModalOpen(false)}
-                onCreate={handleCreateProject}
             />
 
             <AddPatternModal
                 open={addPatternModalOpen}
                 onClose={() => setAddPatternModalOpen(false)}
-                onAddPattern={handleAddPattern}
-                nextNumber={nextPatternNumber}
             />
+
+            {editingPattern && (
+                <EditPatternModal
+                    key={editingPattern.id}
+                    pattern={editingPattern}
+                    onClose={() => setEditingPattern(null)}
+                />
+            )}
 
             <SignOutConfirmModal
                 open={signOutModalOpen}

@@ -66,12 +66,6 @@ class LoginController extends Controller
 
         $request->session()->regenerateToken();
 
-        if (! $user->hasVerifiedEmail()) {
-            return redirect()
-                ->route('verification.notice')
-                ->with('status', 'Please verify your email address before entering your workspace.');
-        }
-
         return redirect()->intended(route('dashboard'));
     }
 

@@ -1,29 +1,30 @@
-import { Link } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 interface SettingsViewProps {
     username: string;
-    onUpdateUsername: (nextName: string) => void;
 }
 
-export function SettingsView({
-    username,
-    onUpdateUsername,
-}: SettingsViewProps) {
-    const [displayName, setDisplayName] = useState(username);
+export function SettingsView({ username }: SettingsViewProps) {
     const [unit, setUnit] = useState<'cm' | 'in'>('cm');
     const [seamAllowance, setSeamAllowance] = useState(true);
     const [savedNotice, setSavedNotice] = useState('');
 
+    const form = useForm({
+        name: username,
+    });
+
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const trimmed = displayName.trim();
-        if (trimmed) {
-            onUpdateUsername(trimmed);
+        if (form.processing) {
+            return;
         }
-        setSavedNotice(
-            'Preferences updated for this browser session (UI preview only).',
-        );
+        form.patch('/dashboard/preferences', {
+            preserveScroll: true,
+            onSuccess: () => {
+                setSavedNotice('Studio profile preferences saved.');
+            },
+        });
     };
 
     return (
@@ -87,15 +88,22 @@ export function SettingsView({
                     <input
                         id="studio-display-name"
                         type="text"
-                        value={displayName}
+                        value={form.data.name}
+                        disabled={form.processing}
                         onChange={(e) => {
-                            setDisplayName(e.target.value);
-                            if (savedNotice) {
+                            form.setData('name', e.target.value);
+                            if (savedNotice || form.errors.name) {
                                 setSavedNotice('');
+                                form.clearErrors('name');
                             }
                         }}
-                        className="w-full rounded-[2px] border border-[#DFDACF] bg-[#FAF8F2] px-3.5 py-2.5 text-sm text-[#252525] focus:border-[#DD3910] focus:bg-white focus:outline-none"
+                        className="w-full rounded-[2px] border border-[#DFDACF] bg-[#FAF8F2] px-3.5 py-2.5 text-sm text-[#252525] focus:border-[#DD3910] focus:bg-white focus:outline-none disabled:opacity-60"
                     />
+                    {form.errors.name && (
+                        <p className="text-xs font-medium text-[#DD3910]">
+                            {form.errors.name}
+                        </p>
+                    )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -146,9 +154,10 @@ export function SettingsView({
                 <div className="flex items-center justify-end border-t border-[#EFECE3] pt-5">
                     <button
                         type="submit"
-                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#B82D0B]"
+                        disabled={form.processing}
+                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#B82D0B] disabled:opacity-60"
                     >
-                        Save Preferences
+                        {form.processing ? 'Saving...' : 'Save Preferences'}
                     </button>
                 </div>
             </form>

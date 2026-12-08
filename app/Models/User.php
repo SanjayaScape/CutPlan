@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, PatternBundle> $patternBundles
  * @property-read Collection<int, Export> $exports
  * @property-read Collection<int, RefreshToken> $refreshTokens
+ * @property-read Collection<int, PinnedPattern> $pinnedPatterns
  */
 #[Fillable(['name', 'email', 'password', 'email_verified_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -88,6 +89,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function refreshTokens(): HasMany
     {
         return $this->hasMany(RefreshToken::class);
+    }
+
+    /**
+     * @return HasMany<PinnedPattern, $this>
+     */
+    public function pinnedPatterns(): HasMany
+    {
+        return $this->hasMany(PinnedPattern::class);
     }
 
     public function sendEmailVerificationNotification(): void

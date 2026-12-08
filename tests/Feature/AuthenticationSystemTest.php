@@ -47,7 +47,7 @@ function issueTestJwtCookies(User $user, bool $remember = false): array
 // 1. REGISTRATION
 // ============================================================================
 
-test('registration succeeds, hashes password, queues HttpOnly JWT cookies, and sends verification email', function () {
+test('registration succeeds immediately without sending email, hashes password, and queues HttpOnly JWT cookies', function () {
     Notification::fake();
 
     $response = $this->post('/register', [
@@ -58,16 +58,16 @@ test('registration succeeds, hashes password, queues HttpOnly JWT cookies, and s
         'terms' => true,
     ]);
 
-    $response->assertRedirect('/email/verify');
+    $response->assertRedirect('/dashboard');
 
     $user = User::query()->where('email', 'raka@cutplan.test')->first();
     expect($user)->not->toBeNull();
     expect($user?->name)->toBe('Raka Pratama');
-    expect($user?->hasVerifiedEmail())->toBeFalse();
+    expect($user?->hasVerifiedEmail())->toBeTrue();
     expect($user?->password)->not->toBe('Atelier2026');
     expect(Hash::check('Atelier2026', (string) $user?->password))->toBeTrue();
 
-    Notification::assertSentTo($user, VerifyEmailNotification::class);
+    Notification::assertNothingSent();
 
     $cookieService = app(JwtCookieService::class);
     $response->assertCookie($cookieService->accessCookieName());
@@ -115,7 +115,7 @@ test('registration rejects duplicate email and weak or mismatched passwords', fu
 // 2. LOGIN & RATE LIMITING
 // ============================================================================
 
-test('login succeeds for verified user and redirects unverified user to verification notice', function () {
+test('login succeeds and redirects directly to dashboard regardless of email verification status', function () {
     $verified = User::factory()->create([
         'email' => 'verified@cutplan.test',
         'password' => Hash::make('Atelier2026'),
@@ -143,7 +143,7 @@ test('login succeeds for verified user and redirects unverified user to verifica
     $this->post('/login', [
         'email' => $unverified->email,
         'password' => 'Atelier2026',
-    ])->assertRedirect('/email/verify');
+    ])->assertRedirect('/dashboard');
 });
 
 test('login rejects wrong password and non-existent email with identical anti-enumeration error', function () {
@@ -445,7 +445,7 @@ test('authenticated user can change password and update profile with email re-ve
 // 6. AUTHORIZATION & DATA ISOLATION
 // ============================================================================
 
-test('anonymous and unverified users cannot access private workspace routes and users cannot access others projects', function () {
+test('anonymous users cannot access private workspace routes and users cannot access others projects', function () {
     $owner = User::factory()->create();
     $intruder = User::factory()->create();
     $unverified = User::factory()->unverified()->create();
@@ -458,11 +458,11 @@ test('anonymous and unverified users cannot access private workspace routes and 
     $this->get('/account/profile')->assertRedirect('/login');
     $this->getJson("/projects/{$ownerProject->id}")->assertUnauthorized();
 
-    // Unverified user redirected to /email/verify on workspace routes
+    // Authenticated user without email_verified_at can still access dashboard directly
     $unverifiedCookies = issueTestJwtCookies($unverified)['cookies'];
     $this->withUnencryptedCookies($unverifiedCookies)
         ->get('/dashboard')
-        ->assertRedirect('/email/verify');
+        ->assertOk();
 
     // Authenticated verified owner can access private pages and own project
     $ownerCookies = issueTestJwtCookies($owner)['cookies'];
@@ -550,4 +550,42 @@ test('active sessions page lists user sessions without exposing token hashes and
 
     expect($currentSession['model']->fresh()?->isActive())->toBeTrue();
     expect($otherSession['model']->fresh()?->isRevoked())->toBeTrue();
+});
+
+test('demo login signs in as standard verified demo user with JWT cookies and full dashboard access', function () {
+    $response = $this->post('/login/demo');
+
+    $response->assertRedirect('/dashboard');
+
+    $demoUser = User::query()->where('email', 'demo@cutplan.app')->first();
+    expect($demoUser)->not->toBeNull();
+    expect($demoUser?->name)->toBe('Demo Studio');
+    expect($demoUser?->hasVerifiedEmail())->toBeTrue();
+
+    $cookieService = app(JwtCookieService::class);
+    $response->assertCookie($cookieService->accessCookieName());
+    $response->assertCookie($cookieService->refreshCookieName());
+
+    $cookiesByName = collect($response->headers->getCookies())->keyBy(fn ($c) => $c->getName());
+    $demoCookies = [
+        $cookieService->accessCookieName() => (string) $cookiesByName->get($cookieService->accessCookieName())?->getValue(),
+        $cookieService->refreshCookieName() => (string) $cookiesByName->get($cookieService->refreshCookieName())?->getValue(),
+    ];
+
+    $this->withUnencryptedCookies($demoCookies)
+        ->get('/dashboard')
+        ->assertOk();
+
+    $this->withUnencryptedCookies($demoCookies)
+        ->get('/workspace')
+        ->assertOk();
+
+    $this->withUnencryptedCookies($demoCookies)
+        ->post('/dashboard/projects', [
+            'name' => 'Demo Linen Shirt',
+            'category' => 'shirts',
+            'fabric' => '150 × 220 cm · Linen',
+        ])->assertStatus(302);
+
+    expect(Project::query()->where('user_id', $demoUser?->id)->where('name', 'Demo Linen Shirt')->exists())->toBeTrue();
 });

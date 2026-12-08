@@ -60,7 +60,8 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
         }
 
         form.post('/reset-password', {
-            onFinish: () => form.reset('password', 'password_confirmation'),
+            onError: () => form.reset('password_confirmation'),
+            onSuccess: () => form.reset('password', 'password_confirmation'),
         });
     };
 

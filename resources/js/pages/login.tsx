@@ -1,4 +1,4 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { AuthButton } from '../components/cutplan/auth/AuthButton';
 import { AuthFormContainer } from '../components/cutplan/auth/AuthFormContainer';
@@ -16,6 +16,7 @@ interface ClientLoginErrors {
 export default function Login() {
     const { flash } = usePage<SharedAuthPageProps>().props;
     const [clientErrors, setClientErrors] = useState<ClientLoginErrors>({});
+    const [demoLoading, setDemoLoading] = useState(false);
 
     const form = useForm({
         email: '',
@@ -23,9 +24,25 @@ export default function Login() {
         remember: false,
     });
 
+    const isSubmitting = form.processing || demoLoading;
+
+    const handleDemoLogin = () => {
+        if (isSubmitting) {
+            return;
+        }
+        router.post(
+            '/login/demo',
+            {},
+            {
+                onStart: () => setDemoLoading(true),
+                onFinish: () => setDemoLoading(false),
+            },
+        );
+    };
+
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (form.processing) {
+        if (isSubmitting) {
             return;
         }
 
@@ -48,7 +65,7 @@ export default function Login() {
         }
 
         form.post('/login', {
-            onFinish: () => form.reset('password'),
+            onSuccess: () => form.reset('password'),
         });
     };
 
@@ -100,7 +117,7 @@ export default function Login() {
                             }
                         }}
                         error={emailError}
-                        disabled={form.processing}
+                        disabled={isSubmitting}
                     />
 
                     <PasswordInput
@@ -120,7 +137,7 @@ export default function Login() {
                             }
                         }}
                         error={passwordError}
-                        disabled={form.processing}
+                        disabled={isSubmitting}
                     />
 
                     <div className="flex items-center justify-between gap-4">
@@ -132,7 +149,7 @@ export default function Login() {
                                 onChange={(e) =>
                                     form.setData('remember', e.target.checked)
                                 }
-                                disabled={form.processing}
+                                disabled={isSubmitting}
                                 className="h-4 w-4 rounded-[2px] border-[#DFDACF] accent-[#DD3910] focus:ring-2 focus:ring-[#DD3910]/25"
                             />
                             <span>Remember me</span>
@@ -148,11 +165,29 @@ export default function Login() {
 
                     <AuthButton
                         loading={form.processing}
+                        disabled={isSubmitting}
                         loadingText="Signing In..."
                     >
                         Sign In
                     </AuthButton>
                 </form>
+
+                <div className="space-y-3 border-t border-[#DFDACF] pt-5">
+                    <AuthButton
+                        type="button"
+                        variant="secondary"
+                        loading={demoLoading}
+                        disabled={isSubmitting}
+                        loadingText="Entering Demo Account..."
+                        onClick={handleDemoLogin}
+                    >
+                        Continue with Demo Account
+                    </AuthButton>
+                    <p className="text-center text-[11px] text-[#6E6B64]">
+                        Instant access to CutPlan workspace with standard user
+                        features.
+                    </p>
+                </div>
 
                 <p className="border-t border-[#DFDACF] pt-5 text-center text-sm text-[#6E6B64]">
                     Don&apos;t have an account?{' '}

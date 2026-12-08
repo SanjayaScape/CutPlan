@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Http\Controllers\Auth\DemoLoginController;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -22,6 +23,15 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Test User',
                 'email_verified_at' => now(),
                 'password' => Hash::make('password'),
+            ],
+        );
+
+        User::query()->firstOrCreate(
+            ['email' => DemoLoginController::DEMO_EMAIL],
+            [
+                'name' => DemoLoginController::DEMO_NAME,
+                'email_verified_at' => now(),
+                'password' => Hash::make('CutPlanDemo2026!'),
             ],
         );
 

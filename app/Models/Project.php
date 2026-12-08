@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string|null $description
  * @property ProjectStatus $status
+ * @property bool $is_pinned
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -27,7 +28,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Fabric> $fabrics
  * @property-read Collection<int, OptimizationJob> $optimizationJobs
  */
-#[Fillable(['user_id', 'name', 'description', 'status'])]
+#[Fillable(['user_id', 'name', 'description', 'status', 'is_pinned'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -40,6 +41,7 @@ class Project extends Model
     {
         return [
             'status' => ProjectStatus::class,
+            'is_pinned' => 'boolean',
         ];
     }
 

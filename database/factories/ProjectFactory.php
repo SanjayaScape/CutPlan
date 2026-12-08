@@ -22,7 +22,15 @@ class ProjectFactory extends Factory
             'name' => ucfirst(fake()->word()).' '.ucfirst(fake()->word()).' Cut Plan',
             'description' => fake()->sentence(),
             'status' => ProjectStatus::Draft,
+            'is_pinned' => false,
         ];
+    }
+
+    public function pinned(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_pinned' => true,
+        ]);
     }
 
     public function active(): static

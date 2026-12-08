@@ -20,9 +20,7 @@ class RedirectIfAuthenticatedJwt
         $user = $request->user();
 
         if ($user !== null) {
-            return $user->hasVerifiedEmail()
-                ? redirect()->route('dashboard')
-                : redirect()->route('verification.notice');
+            return redirect()->route('dashboard');
         }
 
         return $next($request);

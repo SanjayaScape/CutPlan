@@ -1,14 +1,29 @@
-import { router } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type {
-    MockProject,
+    DashboardProject,
     PatternCategoryId,
     PatternCategoryItem,
 } from './types';
 
 interface ProjectPreviewModalProps {
-    project: MockProject | null;
+    project: DashboardProject | null;
     onClose: () => void;
+}
+
+function formatIsoDate(iso?: string | null): string | null {
+    if (!iso) {
+        return null;
+    }
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) {
+        return null;
+    }
+    return parsed.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    });
 }
 
 export function ProjectPreviewModal({
@@ -18,6 +33,8 @@ export function ProjectPreviewModal({
     if (!project) {
         return null;
     }
+
+    const createdLabel = formatIsoDate(project.createdAt);
 
     return (
         <div
@@ -58,27 +75,42 @@ export function ProjectPreviewModal({
                         </span>
                     </div>
 
-                    <div>
-                        <p className="text-[11px] font-semibold tracking-wider text-[#6E6B64] uppercase">
-                            Included Pattern Pieces ({project.pieceCount})
+                    {project.description && (
+                        <p className="text-xs leading-relaxed text-[#6E6B64]">
+                            {project.description}
                         </p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                            {project.pieceLabels.map((label) => (
-                                <span
-                                    key={label}
-                                    className="rounded-[2px] border border-[#DFDACF] bg-[#FAF8F2] px-2.5 py-1 text-xs font-medium text-[#252525]"
-                                >
-                                    {label}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
+                    )}
 
-                    <p className="border-t border-[#EFECE3] pt-3 text-xs leading-relaxed text-[#6E6B64]">
-                        Dedicated project workspace persistence is not connected
-                        yet. You can preview pattern placement in the CutPlan
-                        nesting simulator.
-                    </p>
+                    {project.pieceLabels.length > 0 && (
+                        <div>
+                            <p className="text-[11px] font-semibold tracking-wider text-[#6E6B64] uppercase">
+                                Included Pattern Pieces ({project.pieceCount})
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                {project.pieceLabels.map((label) => (
+                                    <span
+                                        key={label}
+                                        className="rounded-[2px] border border-[#DFDACF] bg-[#FAF8F2] px-2.5 py-1 text-xs font-medium text-[#252525]"
+                                    >
+                                        {label}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EFECE3] pt-3 text-xs text-[#6E6B64]">
+                        <span>
+                            {createdLabel
+                                ? `Created ${createdLabel}`
+                                : project.lastEdited}
+                        </span>
+                        {typeof project.utilizationPercentage === 'number' && (
+                            <span className="font-semibold text-[#DD3910]">
+                                Utilization: {project.utilizationPercentage}%
+                            </span>
+                        )}
+                    </div>
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
@@ -90,7 +122,7 @@ export function ProjectPreviewModal({
                         Back to Dashboard
                     </button>
                     <a
-                        href={`/workspace?preset=${project.category}&name=${encodeURIComponent(project.name)}&direct=1`}
+                        href={`/workspace?project=${project.numericId ?? project.id}&preset=${project.category}&name=${encodeURIComponent(project.name)}&direct=1`}
                         className="rounded-[2px] bg-[#DD3910] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B82D0B]"
                     >
                         Open Workspace &rarr;
@@ -102,18 +134,18 @@ export function ProjectPreviewModal({
 }
 
 interface RenameProjectModalProps {
-    project: MockProject | null;
+    project: DashboardProject | null;
     onClose: () => void;
-    onConfirm: (projectId: string, nextName: string) => void;
 }
 
 export function RenameProjectModal({
     project,
     onClose,
-    onConfirm,
 }: RenameProjectModalProps) {
-    const [name, setName] = useState(project?.name ?? '');
-    const [error, setError] = useState('');
+    const [clientError, setClientError] = useState('');
+    const form = useForm({
+        name: project?.name ?? '',
+    });
 
     if (!project) {
         return null;
@@ -121,13 +153,22 @@ export function RenameProjectModal({
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const trimmed = name.trim();
-        if (!trimmed) {
-            setError('Project name cannot be empty.');
+        if (form.processing) {
             return;
         }
-        onConfirm(project.id, trimmed);
+        const trimmed = form.data.name.trim();
+        if (!trimmed) {
+            setClientError('Project name cannot be empty.');
+            return;
+        }
+        setClientError('');
+        form.patch(`/dashboard/projects/${project.id}`, {
+            preserveScroll: true,
+            onSuccess: () => onClose(),
+        });
     };
+
+    const errorMessage = clientError || form.errors.name;
 
     return (
         <div
@@ -160,18 +201,20 @@ export function RenameProjectModal({
                     <input
                         id="rename-project-input"
                         type="text"
-                        value={name}
+                        value={form.data.name}
+                        disabled={form.processing}
                         onChange={(e) => {
-                            setName(e.target.value);
-                            if (error) {
-                                setError('');
+                            form.setData('name', e.target.value);
+                            if (clientError || form.errors.name) {
+                                setClientError('');
+                                form.clearErrors('name');
                             }
                         }}
-                        className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                        className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                     />
-                    {error && (
+                    {errorMessage && (
                         <p className="text-xs font-medium text-[#DD3910]">
-                            {error}
+                            {errorMessage}
                         </p>
                     )}
                 </div>
@@ -180,15 +223,17 @@ export function RenameProjectModal({
                     <button
                         type="button"
                         onClick={onClose}
+                        disabled={form.processing}
                         className="cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-4 py-2 text-xs font-semibold text-[#252525]"
                     >
                         Cancel
                     </button>
                     <button
                         type="submit"
-                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B82D0B]"
+                        disabled={form.processing}
+                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B82D0B] disabled:opacity-60"
                     >
-                        Save Name
+                        {form.processing ? 'Saving...' : 'Save Name'}
                     </button>
                 </div>
             </form>
@@ -199,22 +244,15 @@ export function RenameProjectModal({
 interface CreateProjectModalProps {
     open: boolean;
     onClose: () => void;
-    onCreate: (
-        name: string,
-        category: PatternCategoryId,
-        fabric: string,
-    ) => void;
 }
 
-export function CreateProjectModal({
-    open,
-    onClose,
-    onCreate,
-}: CreateProjectModalProps) {
-    const [name, setName] = useState('');
-    const [category, setCategory] = useState<PatternCategoryId>('shirts');
-    const [fabric, setFabric] = useState('150 × 220 cm · Cotton Poplin');
-    const [error, setError] = useState('');
+export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
+    const [clientError, setClientError] = useState('');
+    const form = useForm({
+        name: '',
+        category: 'shirts' as PatternCategoryId,
+        fabric: '150 × 220 cm · Cotton Poplin',
+    });
 
     if (!open) {
         return null;
@@ -222,20 +260,25 @@ export function CreateProjectModal({
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const trimmed = name.trim();
-        if (!trimmed) {
-            setError('Please enter a project name.');
+        if (form.processing) {
             return;
         }
-        onCreate(
-            trimmed,
-            category,
-            fabric.trim() || '150 × 200 cm · Standard Roll',
-        );
-        setName('');
-        setError('');
-        onClose();
+        const trimmed = form.data.name.trim();
+        if (!trimmed) {
+            setClientError('Please enter a project name.');
+            return;
+        }
+        setClientError('');
+        form.post('/dashboard/projects', {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset('name');
+                onClose();
+            },
+        });
     };
+
+    const errorMessage = clientError || form.errors.name;
 
     return (
         <div
@@ -249,7 +292,7 @@ export function CreateProjectModal({
                 className="w-full max-w-md rounded-[4px] border border-[#DFDACF] bg-[#F3F1E9] p-6"
             >
                 <p className="text-[11px] font-semibold tracking-[0.14em] text-[#DD3910] uppercase">
-                    New Mock Project
+                    New Project
                 </p>
                 <h3
                     id="create-project-title"
@@ -270,18 +313,20 @@ export function CreateProjectModal({
                             id="new-project-name"
                             type="text"
                             placeholder="e.g. Linen Overshirt"
-                            value={name}
+                            value={form.data.name}
+                            disabled={form.processing}
                             onChange={(e) => {
-                                setName(e.target.value);
-                                if (error) {
-                                    setError('');
+                                form.setData('name', e.target.value);
+                                if (clientError || form.errors.name) {
+                                    setClientError('');
+                                    form.clearErrors('name');
                                 }
                             }}
-                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                         />
-                        {error && (
+                        {errorMessage && (
                             <p className="text-xs font-medium text-[#DD3910]">
-                                {error}
+                                {errorMessage}
                             </p>
                         )}
                     </div>
@@ -295,16 +340,21 @@ export function CreateProjectModal({
                         </label>
                         <select
                             id="new-project-category"
-                            value={category}
+                            value={form.data.category}
+                            disabled={form.processing}
                             onChange={(e) =>
-                                setCategory(e.target.value as PatternCategoryId)
+                                form.setData(
+                                    'category',
+                                    e.target.value as PatternCategoryId,
+                                )
                             }
-                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                         >
                             <option value="shirts">Shirts</option>
                             <option value="trousers">Trousers</option>
                             <option value="hoodies">Hoodies</option>
                             <option value="jackets">Jackets</option>
+                            <option value="custom">Custom</option>
                         </select>
                     </div>
 
@@ -318,9 +368,12 @@ export function CreateProjectModal({
                         <input
                             id="new-project-fabric"
                             type="text"
-                            value={fabric}
-                            onChange={(e) => setFabric(e.target.value)}
-                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                            value={form.data.fabric}
+                            disabled={form.processing}
+                            onChange={(e) =>
+                                form.setData('fabric', e.target.value)
+                            }
+                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                         />
                     </div>
                 </div>
@@ -329,15 +382,17 @@ export function CreateProjectModal({
                     <button
                         type="button"
                         onClick={onClose}
+                        disabled={form.processing}
                         className="cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-4 py-2 text-xs font-semibold text-[#252525]"
                     >
                         Cancel
                     </button>
                     <button
                         type="submit"
-                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B82D0B]"
+                        disabled={form.processing}
+                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B82D0B] disabled:opacity-60"
                     >
-                        Add to Workspace
+                        {form.processing ? 'Saving...' : 'Add to Workspace'}
                     </button>
                 </div>
             </form>
@@ -404,44 +459,59 @@ export function SignOutConfirmModal({
 interface AddPatternModalProps {
     open: boolean;
     onClose: () => void;
-    onAddPattern: (pattern: PatternCategoryItem) => void;
-    nextNumber: string;
 }
 
-const DEFAULT_CUSTOM_PATTERN_PATHS = [
-    'M8 6 L16 4 L22 9 L28 4 L36 6 L40 18 L34 20 L34 42 L10 42 L10 20 L4 18 Z',
-    'M10 6 L34 6 L38 18 L32 42 L12 42 L6 18 Z',
-    'M8 8 L36 8 L32 40 L12 40 Z',
-];
+interface EditPatternModalProps {
+    pattern: PatternCategoryItem | null;
+    onClose: () => void;
+}
 
-export function AddPatternModal({
+interface PatternFormModalProps {
+    open: boolean;
+    mode: 'create' | 'edit';
+    initialPattern?: PatternCategoryItem | null;
+    onClose: () => void;
+}
+
+function PatternFormModal({
     open,
+    mode,
+    initialPattern,
     onClose,
-    onAddPattern,
-    nextNumber,
-}: AddPatternModalProps) {
-    const [name, setName] = useState('');
-    const [category, setCategory] = useState<PatternCategoryId>('custom');
-    const [subtitle, setSubtitle] = useState('');
-    const [pieceCount, setPieceCount] = useState('4');
-    const [customImageUrl, setCustomImageUrl] = useState<string | undefined>(
-        undefined,
+}: PatternFormModalProps) {
+    const [previewUrl, setPreviewUrl] = useState<string | undefined>(
+        initialPattern?.customImageUrl,
     );
-    const [error, setError] = useState('');
+    const [clientError, setClientError] = useState('');
+    const form = useForm<{
+        name: string;
+        category: PatternCategoryId;
+        subtitle: string;
+        piece_count: number;
+        preview_file: File | null;
+    }>({
+        name: initialPattern?.name ?? '',
+        category: initialPattern?.category ?? 'custom',
+        subtitle: initialPattern?.subtitle ?? '',
+        piece_count: initialPattern?.pieceCount ?? 4,
+        preview_file: null,
+    });
 
     if (!open) {
         return null;
     }
 
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+        const file = e.target.files?.[0] ?? null;
+        form.setData('preview_file', file);
         if (!file) {
+            setPreviewUrl(initialPattern?.customImageUrl);
             return;
         }
         const reader = new FileReader();
         reader.onload = () => {
             if (typeof reader.result === 'string') {
-                setCustomImageUrl(reader.result);
+                setPreviewUrl(reader.result);
             }
         };
         reader.readAsDataURL(file);
@@ -449,51 +519,48 @@ export function AddPatternModal({
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        const trimmedName = name.trim();
+        if (form.processing) {
+            return;
+        }
+        const trimmedName = form.data.name.trim();
         if (!trimmedName) {
-            setError('Please enter a pattern name.');
+            setClientError('Please enter a pattern name.');
+            return;
+        }
+        setClientError('');
+
+        if (mode === 'edit' && initialPattern?.numericId) {
+            form.transform((data) => ({
+                ...data,
+                _method: 'patch',
+            }));
+            form.post(`/dashboard/patterns/${initialPattern.numericId}`, {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => onClose(),
+            });
             return;
         }
 
-        const parsedPieces = Math.max(1, Number.parseInt(pieceCount, 10) || 4);
-
-        const newPattern: PatternCategoryItem = {
-            id: `pattern-${Date.now()}`,
-            category,
-            number: nextNumber,
-            name: trimmedName,
-            subtitle:
-                subtitle.trim() ||
-                'Custom garment block added to your pattern library',
-            patternCount: 1,
-            pieceCount: parsedPieces,
-            previewPaths: DEFAULT_CUSTOM_PATTERN_PATHS,
-            customImageUrl,
-            isCustom: true,
-            samplePieces: [
-                {
-                    code: 'CTM-01',
-                    name: `${trimmedName} Base Piece`,
-                    path: 'M 14 14 L 78 14 L 84 190 L 14 190 Z',
-                },
-            ],
-        };
-
-        onAddPattern(newPattern);
-        setName('');
-        setCategory('custom');
-        setSubtitle('');
-        setPieceCount('4');
-        setCustomImageUrl(undefined);
-        setError('');
-        onClose();
+        form.post('/dashboard/patterns', {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                setPreviewUrl(undefined);
+                onClose();
+            },
+        });
     };
+
+    const errorMessage =
+        clientError || form.errors.name || form.errors.preview_file;
 
     return (
         <div
             role="dialog"
             aria-modal="true"
-            aria-labelledby="add-pattern-title"
+            aria-labelledby="pattern-form-title"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
             <form
@@ -504,10 +571,10 @@ export function AddPatternModal({
                     Pattern Library
                 </p>
                 <h3
-                    id="add-pattern-title"
+                    id="pattern-form-title"
                     className="mt-1 font-display text-3xl font-normal tracking-[0.02em] text-[#252525] uppercase"
                 >
-                    Add New Pattern
+                    {mode === 'edit' ? 'Edit Pattern' : 'Add New Pattern'}
                 </h3>
 
                 <div className="mt-4 space-y-4">
@@ -522,18 +589,20 @@ export function AddPatternModal({
                             id="new-pattern-name"
                             type="text"
                             placeholder="e.g. Kimono Wrap Top"
-                            value={name}
+                            value={form.data.name}
+                            disabled={form.processing}
                             onChange={(e) => {
-                                setName(e.target.value);
-                                if (error) {
-                                    setError('');
+                                form.setData('name', e.target.value);
+                                if (errorMessage) {
+                                    setClientError('');
+                                    form.clearErrors();
                                 }
                             }}
-                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                         />
-                        {error && (
+                        {errorMessage && (
                             <p className="text-xs font-medium text-[#DD3910]">
-                                {error}
+                                {errorMessage}
                             </p>
                         )}
                     </div>
@@ -548,13 +617,15 @@ export function AddPatternModal({
                             </label>
                             <select
                                 id="new-pattern-category"
-                                value={category}
+                                value={form.data.category}
+                                disabled={form.processing}
                                 onChange={(e) =>
-                                    setCategory(
+                                    form.setData(
+                                        'category',
                                         e.target.value as PatternCategoryId,
                                     )
                                 }
-                                className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                                className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                             >
                                 <option value="custom">Custom</option>
                                 <option value="shirts">Shirts</option>
@@ -576,9 +647,21 @@ export function AddPatternModal({
                                 type="number"
                                 min={1}
                                 max={30}
-                                value={pieceCount}
-                                onChange={(e) => setPieceCount(e.target.value)}
-                                className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                                value={form.data.piece_count}
+                                disabled={form.processing}
+                                onChange={(e) =>
+                                    form.setData(
+                                        'piece_count',
+                                        Math.max(
+                                            1,
+                                            Number.parseInt(
+                                                e.target.value,
+                                                10,
+                                            ) || 1,
+                                        ),
+                                    )
+                                }
+                                className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                             />
                         </div>
                     </div>
@@ -594,9 +677,12 @@ export function AddPatternModal({
                             id="new-pattern-subtitle"
                             type="text"
                             placeholder="e.g. Relaxed sleeve block with tie belt"
-                            value={subtitle}
-                            onChange={(e) => setSubtitle(e.target.value)}
-                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none"
+                            value={form.data.subtitle}
+                            disabled={form.processing}
+                            onChange={(e) =>
+                                form.setData('subtitle', e.target.value)
+                            }
+                            className="w-full rounded-[2px] border border-[#DFDACF] bg-white px-3.5 py-2 text-sm text-[#252525] focus:border-[#DD3910] focus:outline-none disabled:opacity-60"
                         />
                     </div>
 
@@ -611,13 +697,14 @@ export function AddPatternModal({
                             id="new-pattern-file"
                             type="file"
                             accept="image/*,.svg"
+                            disabled={form.processing}
                             onChange={handleFileChange}
                             className="block w-full cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-3 py-2 text-xs text-[#6E6B64] file:mr-3 file:cursor-pointer file:rounded-[2px] file:border-0 file:bg-[#EFECE3] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#252525]"
                         />
-                        {customImageUrl && (
+                        {previewUrl && (
                             <div className="mt-2 flex items-center gap-3 rounded-[2px] border border-[#DFDACF] bg-white p-2">
                                 <img
-                                    src={customImageUrl}
+                                    src={previewUrl}
                                     alt="Pattern preview"
                                     className="h-10 w-10 rounded-[2px] object-contain"
                                 />
@@ -633,18 +720,43 @@ export function AddPatternModal({
                     <button
                         type="button"
                         onClick={onClose}
+                        disabled={form.processing}
                         className="cursor-pointer rounded-[2px] border border-[#DFDACF] bg-white px-4 py-2 text-xs font-semibold text-[#252525]"
                     >
                         Cancel
                     </button>
                     <button
                         type="submit"
-                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B82D0B]"
+                        disabled={form.processing}
+                        className="cursor-pointer rounded-[2px] bg-[#DD3910] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B82D0B] disabled:opacity-60"
                     >
-                        Add Pattern
+                        {form.processing
+                            ? 'Saving...'
+                            : mode === 'edit'
+                              ? 'Save Changes'
+                              : 'Add Pattern'}
                     </button>
                 </div>
             </form>
         </div>
+    );
+}
+
+export function AddPatternModal({ open, onClose }: AddPatternModalProps) {
+    return <PatternFormModal open={open} mode="create" onClose={onClose} />;
+}
+
+export function EditPatternModal({ pattern, onClose }: EditPatternModalProps) {
+    if (!pattern) {
+        return null;
+    }
+
+    return (
+        <PatternFormModal
+            open
+            mode="edit"
+            initialPattern={pattern}
+            onClose={onClose}
+        />
     );
 }

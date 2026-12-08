@@ -70,7 +70,8 @@ export default function Register() {
         }
 
         form.post('/register', {
-            onFinish: () => form.reset('password', 'password_confirmation'),
+            onError: () => form.reset('password_confirmation'),
+            onSuccess: () => form.reset('password', 'password_confirmation'),
         });
     };
 
