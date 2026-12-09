@@ -14,6 +14,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardPatternController;
 use App\Http\Controllers\DashboardPreferenceController;
 use App\Http\Controllers\DashboardProjectController;
+use App\Http\Controllers\GarmentBuilder\GarmentModelController;
+use App\Http\Controllers\GarmentBuilder\GarmentPatternController;
+use App\Http\Controllers\GarmentBuilder\PatternImageController;
+use App\Http\Controllers\GarmentBuilder\PatternWorkspaceController;
 use App\Http\Controllers\ProjectController;
 use Illuminate\Support\Facades\Route;
 
@@ -108,4 +112,62 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     Route::inertia('/workspace', 'workspace')->name('workspace');
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+
+    Route::get('/garment-models', [GarmentModelController::class, 'index'])
+        ->name('garment-models.index');
+    Route::post('/garment-models', [GarmentModelController::class, 'store'])
+        ->name('garment-models.store');
+    Route::get('/garment-models/{garmentModel}', [GarmentModelController::class, 'show'])
+        ->whereNumber('garmentModel')
+        ->name('garment-models.show');
+    Route::patch('/garment-models/{garmentModel}', [GarmentModelController::class, 'update'])
+        ->whereNumber('garmentModel')
+        ->name('garment-models.update');
+    Route::delete('/garment-models/{garmentModel}', [GarmentModelController::class, 'destroy'])
+        ->whereNumber('garmentModel')
+        ->name('garment-models.destroy');
+
+    Route::post('/garment-models/{garmentModel}/patterns/upload', [GarmentPatternController::class, 'upload'])
+        ->whereNumber('garmentModel')
+        ->middleware('throttle:pattern-upload')
+        ->name('garment-models.patterns.upload');
+    Route::get('/garment-models/{garmentModel}/patterns/status', [GarmentPatternController::class, 'status'])
+        ->whereNumber('garmentModel')
+        ->name('garment-models.patterns.status');
+    Route::post('/garment-models/{garmentModel}/patterns/copy', [GarmentPatternController::class, 'copy'])
+        ->whereNumber('garmentModel')
+        ->name('garment-models.patterns.copy');
+    Route::patch('/garment-models/{garmentModel}/patterns/{pattern}/config', [GarmentPatternController::class, 'updateConfig'])
+        ->whereNumber(['garmentModel', 'pattern'])
+        ->name('garment-models.patterns.config');
+    Route::delete('/garment-models/{garmentModel}/patterns/{pattern}', [GarmentPatternController::class, 'destroy'])
+        ->whereNumber(['garmentModel', 'pattern'])
+        ->name('garment-models.patterns.destroy');
+
+    Route::get('/garment-models/{garmentModel}/patterns/{pattern}/edit', [PatternWorkspaceController::class, 'edit'])
+        ->whereNumber(['garmentModel', 'pattern'])
+        ->name('garment-models.patterns.edit');
+
+    Route::get('/garment-patterns/{pattern}/status', [PatternWorkspaceController::class, 'status'])
+        ->whereNumber('pattern')
+        ->name('garment-patterns.status');
+    Route::get('/garment-patterns/{pattern}/image', [PatternImageController::class, 'show'])
+        ->whereNumber('pattern')
+        ->name('garment-patterns.image');
+    Route::patch('/garment-patterns/{pattern}/polygon', [PatternWorkspaceController::class, 'updatePolygon'])
+        ->whereNumber('pattern')
+        ->name('garment-patterns.polygon.update');
+    Route::post('/garment-patterns/{pattern}/reset-polygon', [PatternWorkspaceController::class, 'resetPolygon'])
+        ->whereNumber('pattern')
+        ->name('garment-patterns.polygon.reset');
+    Route::post('/garment-patterns/{pattern}/calibrate', [PatternWorkspaceController::class, 'calibrate'])
+        ->whereNumber('pattern')
+        ->name('garment-patterns.calibrate');
+    Route::post('/garment-patterns/{pattern}/confirm', [PatternWorkspaceController::class, 'confirm'])
+        ->whereNumber('pattern')
+        ->name('garment-patterns.confirm');
+    Route::post('/garment-patterns/{pattern}/retry', [PatternWorkspaceController::class, 'retry'])
+        ->whereNumber('pattern')
+        ->middleware('throttle:pattern-retry')
+        ->name('garment-patterns.retry');
 });

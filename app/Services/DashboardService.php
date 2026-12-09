@@ -294,6 +294,7 @@ class DashboardService
     {
         $patterns = Pattern::query()
             ->accessibleBy($user)
+            ->where('is_confirmed', true)
             ->select([
                 'id',
                 'user_id',
@@ -369,7 +370,7 @@ class DashboardService
             $samplePieces = [];
 
             foreach ($group as $idx => $pattern) {
-                $svgPath = $this->polygonToSvgPath($pattern->polygon_data);
+                $svgPath = $this->polygonToSvgPath($pattern->polygon_data ?? []);
                 if (count($previewPaths) < 3) {
                     $previewPaths[] = $svgPath;
                 }
@@ -397,7 +398,7 @@ class DashboardService
         }
 
         foreach ($customPatterns as $pattern) {
-            $svgPath = $this->polygonToSvgPath($pattern->polygon_data);
+            $svgPath = $this->polygonToSvgPath($pattern->polygon_data ?? []);
             $cat = $this->detectCustomCategory($pattern);
 
             $patternKey = 'pattern-'.$pattern->id;
@@ -540,7 +541,7 @@ class DashboardService
                     $pieceLabels[] = $patternName;
                 }
                 if (count($previewPaths) < 3) {
-                    $previewPaths[] = $this->polygonToSvgPath($placement->pattern->polygon_data);
+                    $previewPaths[] = $this->polygonToSvgPath($placement->pattern->polygon_data ?? []);
                 }
             }
         } elseif ($primaryFabric !== null) {

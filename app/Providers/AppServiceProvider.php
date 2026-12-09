@@ -87,5 +87,17 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('auth-refresh', fn (Request $request): Limit => Limit::perMinute(30)
             ->by('refresh|'.($request->ip() ?? 'unknown')));
+
+        RateLimiter::for('pattern-upload', function (Request $request): Limit {
+            $key = $request->user()?->getAuthIdentifier() ?? ($request->ip() ?? 'unknown');
+
+            return Limit::perMinute(20)->by('pattern-upload|'.$key);
+        });
+
+        RateLimiter::for('pattern-retry', function (Request $request): Limit {
+            $key = $request->user()?->getAuthIdentifier() ?? ($request->ip() ?? 'unknown');
+
+            return Limit::perMinute(15)->by('pattern-retry|'.$key);
+        });
     }
 }

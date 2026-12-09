@@ -48,6 +48,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => fn (): ?string => is_string($s = $request->session()->get('status')) ? $s : null,
                 'error' => fn (): ?string => is_string($e = $request->session()->get('error')) ? $e : null,
+                'upload_failures' => fn (): array => is_array($f = $request->session()->get('upload_failures')) ? $f : [],
             ],
         ];
     }

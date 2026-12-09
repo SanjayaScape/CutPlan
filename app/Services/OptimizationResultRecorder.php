@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\LayoutStatus;
 use App\Enums\OptimizationJobStatus;
+use App\Enums\PatternProcessingStatus;
 use App\Models\Layout;
 use App\Models\LayoutPlacement;
 use App\Models\OptimizationJob;
@@ -64,6 +65,15 @@ class OptimizationResultRecorder
                     if (! $pattern->isAccessibleBy($owner)) {
                         throw new InvalidArgumentException(
                             "Pattern #{$pattern->id} is not accessible by the project owner.",
+                        );
+                    }
+
+                    if (
+                        $pattern->processing_status === PatternProcessingStatus::Failed
+                        || ! $pattern->is_confirmed
+                    ) {
+                        throw new InvalidArgumentException(
+                            "Pattern #{$pattern->id} must be confirmed and valid before being used in optimization.",
                         );
                     }
 

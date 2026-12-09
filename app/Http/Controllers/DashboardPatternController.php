@@ -97,10 +97,14 @@ class DashboardPatternController extends Controller
     {
         Gate::forUser($request->user())->authorize('delete', $pattern);
 
-        if ($pattern->layoutPlacements()->exists() || $pattern->bundleItems()->exists()) {
+        if (
+            $pattern->layoutPlacements()->exists()
+            || $pattern->bundleItems()->exists()
+            || $pattern->garmentModelItems()->exists()
+        ) {
             return back()->with(
                 'error',
-                'This pattern is referenced by an existing layout or bundle and cannot be deleted.',
+                'This pattern is referenced by an existing layout, garment model, or bundle and cannot be deleted.',
             );
         }
 
